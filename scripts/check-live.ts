@@ -7,6 +7,7 @@
 import { addDays, todayInBookingZone } from '../shared/dates'
 import { fetchIcsFrom, parseBusyNights } from '../server/availability'
 import { createMailer } from '../server/mail'
+import { CHANNEL } from '../server/pms'
 import { createSmoobuClient } from '../server/smoobu'
 import type { Env } from '../server/env'
 
@@ -97,6 +98,24 @@ if (!env.SMOOBU_API_KEY || !env.SMOOBU_API_SECRET || !env.SMOOBU_APARTMENT_ID) {
       `price quote failed: ${describe(error)}`,
       'If availability worked but this did not, set SMOOBU_CUSTOMER_ID (Smoobu account id).',
     )
+  }
+
+  // The review emails go to website and direct guests the day after they leave, and need their address.
+  // Counts only: no guest's details are printed.
+  try {
+    const stays = await smoobu.listDepartures({ from: addDays(today, -60), until: addDays(today, -1) })
+    const ours = stays.filter((s) => s.channelId === CHANNEL.website || s.channelId === CHANNEL.direct)
+    const withEmail = ours.filter((s) => s.email).length
+    if (ours.length > 0 && withEmail === 0) {
+      bad(
+        `none of the ${ours.length} website or direct stay(s) of the last 60 days came back with an email`,
+        'Review emails need guest emails: tick "Guest Data (PII)" on the API key in Smoobu (Settings > Advanced > API Keys).',
+      )
+    } else {
+      ok(`stays of the last 60 days: ${stays.length}; website or direct: ${ours.length}, ${withEmail} with an email`)
+    }
+  } catch (error) {
+    bad(`reading past stays failed: ${describe(error)}`)
   }
 }
 

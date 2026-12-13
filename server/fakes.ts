@@ -1,5 +1,13 @@
 import { addDays, eachNight, isRangeFree, type IsoDate } from '../shared/dates'
-import { PmsRejectedError, PmsUnavailableError, type NewReservation, type PropertyManagement, type Quote } from './pms'
+import {
+  CHANNEL,
+  PmsRejectedError,
+  PmsUnavailableError,
+  type Departure,
+  type NewReservation,
+  type PropertyManagement,
+  type Quote,
+} from './pms'
 
 /**
  * An in-memory Smoobu for local development and tests. It exposes switches that make the real thing
@@ -7,6 +15,8 @@ import { PmsRejectedError, PmsUnavailableError, type NewReservation, type Proper
  */
 export interface FakePms extends PropertyManagement {
   reservations: (NewReservation & { id: string })[]
+  /** Stays from other channels (Airbnb, phone bookings, cancellations left out), for listDepartures. */
+  otherStays: Departure[]
   /** Nights blocked outside the website: owner blocks, Airbnb bookings. */
   blocked: Set<IsoDate>
   mode: {
@@ -28,6 +38,7 @@ export function createFakePms(
 
   const pms: FakePms = {
     reservations: [],
+    otherStays: [],
     blocked: new Set(options.blocked),
     mode: { create: 'ok', read: 'ok' },
 
@@ -61,6 +72,19 @@ export function createFakePms(
 
     async findByReference(ref) {
       return pms.reservations.find((r) => r.ref === ref)?.id ?? null
+    },
+
+    async listDepartures({ from, until }) {
+      if (pms.mode.read === 'down') throw new PmsUnavailableError('fake Smoobu is down')
+      const website: Departure[] = pms.reservations.map((r) => ({
+        id: r.id,
+        departure: r.departure,
+        channelId: CHANNEL.website,
+        name: r.name,
+        email: r.email,
+        lang: r.lang,
+      }))
+      return [...website, ...pms.otherStays].filter((d) => d.departure >= from && d.departure <= until)
     },
   }
 

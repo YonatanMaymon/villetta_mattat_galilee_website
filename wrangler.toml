@@ -42,8 +42,9 @@ new_sqlite_classes = ["DateHoldsObject"]
 
 # Every minute: holds that ran out are followed up (booked if the card was saved after all, otherwise the
 # owner is emailed that the guest did not finish).
+# Daily at 08:00 UTC (REVIEW_CRON in worker/index.ts): guests who left yesterday are asked for a Google review.
 [triggers]
-crons = ["* * * * *"]
+crons = ["* * * * *", "0 8 * * *"]
 
 [vars]
 SMOOBU_APARTMENT_ID = "3514936"

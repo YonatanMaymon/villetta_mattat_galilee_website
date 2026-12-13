@@ -2,6 +2,11 @@ export const PHONE_DISPLAY = '052-4560554'
 export const PHONE_HREF = 'tel:+972524560554'
 /** A WhatsApp chat with the same number (wa.me takes the international number, digits only). */
 export const WHATSAPP_HREF = `https://wa.me/${PHONE_HREF.replace(/\D/g, '')}`
+/**
+ * The Google Business Profile's "write a review" link (Business Profile > Ask for reviews), sent to guests the
+ * day after they leave (server/emails.ts). Empty: no review emails are sent.
+ */
+export const GOOGLE_REVIEW_URL = 'https://g.page/r/CY7Jua86Iv7FEAE/review'
 export const YOUTUBE_VIDEO_ID = '3tZoOpgGw4Q'
 
 export interface NavLink {

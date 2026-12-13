@@ -25,6 +25,9 @@ interface Fetcher {
 
 type Bindings = Env & { ASSETS?: Fetcher; HAPISGA_CACHE?: FeedStore; DATE_HOLDS?: HoldsNamespace }
 
+/** Must match the daily cron in wrangler.toml: 08:00 UTC, which is 10:00 in Israel in winter, 11:00 in summer. */
+export const REVIEW_CRON = '0 8 * * *'
+
 let api: ReturnType<typeof createApp> | undefined
 
 /** Built once per Worker instance, so the availability cache and rate-limit counters survive requests. */
@@ -52,8 +55,12 @@ export default {
     return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 })
   },
 
-  /** The every-minute cron trigger (wrangler.toml): follows up date holds that ran out. */
-  async scheduled(_event: unknown, env: Bindings, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(boot(env).followUpExpiredHolds())
+  /**
+   * The cron triggers (wrangler.toml): every minute, date holds that ran out are followed up; once a day,
+   * guests who left yesterday are asked for a review.
+   */
+  async scheduled(event: { cron: string }, env: Bindings, ctx: ExecutionContext): Promise<void> {
+    const api = boot(env)
+    ctx.waitUntil(event.cron === REVIEW_CRON ? api.sendReviewRequests() : api.followUpExpiredHolds())
   },
 }

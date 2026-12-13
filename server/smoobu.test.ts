@@ -218,6 +218,57 @@ describe('findByReference', () => {
   })
 })
 
+describe('listDepartures', () => {
+  const booking = (fields: Record<string, unknown>) => ({
+    id: 1,
+    type: 'reservation',
+    departure: '2026-12-12',
+    channel: { id: 70, name: 'Homepage' },
+    'guest-name': 'Dana Ben David',
+    email: 'dana@example.com',
+    language: 'he',
+    'is-blocked-booking': false,
+    ...fields,
+  })
+
+  it('asks for the departure range and reads each stay', async () => {
+    const { client, calls } = clientWith(() =>
+      json({ page_count: 1, bookings: [booking({ id: 5, language: 'en', channel: { id: 74, name: 'Airbnb' } })] }),
+    )
+    expect(await client.listDepartures({ from: '2026-12-12', until: '2026-12-12' })).toEqual([
+      { id: '5', departure: '2026-12-12', channelId: 74, name: 'Dana Ben David', email: 'dana@example.com', lang: 'en' },
+    ])
+    const params = calls[0].url.searchParams
+    expect(params.get('departureFrom')).toBe('2026-12-12')
+    expect(params.get('departureTo')).toBe('2026-12-12')
+    expect(params.get('apartmentId')).toBe('42')
+  })
+
+  it('leaves out cancellations and blocks, and gives Hebrew to anyone not marked English', async () => {
+    const { client } = clientWith(() =>
+      json({
+        page_count: 1,
+        bookings: [
+          booking({ id: 1, type: 'cancellation' }),
+          booking({ id: 2, 'is-blocked-booking': true }),
+          booking({ id: 3, language: null, email: null }),
+        ],
+      }),
+    )
+    const stays = await client.listDepartures({ from: '2026-12-12', until: '2026-12-12' })
+    expect(stays.map((s) => [s.id, s.lang, s.email])).toEqual([['3', 'he', '']])
+  })
+
+  it('reads every page', async () => {
+    const { client, calls } = clientWith((url) =>
+      json({ page_count: 2, bookings: [booking({ id: Number(url.searchParams.get('page')) })] }),
+    )
+    const stays = await client.listDepartures({ from: '2026-11-01', until: '2026-12-01' })
+    expect(stays.map((s) => s.id)).toEqual(['1', '2'])
+    expect(calls).toHaveLength(2)
+  })
+})
+
 describe('secrets', () => {
   it('never puts the API secret or key in an error message', async () => {
     const { client } = clientWith(() => json({}, 500))

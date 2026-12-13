@@ -1,7 +1,7 @@
 import { FEATURE_TILES as HE_FEATURE_TILES, type FeatureTile, type NavLink, type Testimonial } from '../content'
 import { translateItems } from './util'
 
-export { PHONE_DISPLAY, PHONE_HREF, WHATSAPP_HREF, YOUTUBE_VIDEO_ID, SOCIALS } from '../content'
+export { PHONE_DISPLAY, PHONE_HREF, WHATSAPP_HREF, YOUTUBE_VIDEO_ID, SOCIALS, GOOGLE_REVIEW_URL } from '../content'
 
 export const NAV_LINKS: NavLink[] = [
   { label: 'Home', href: '/' },
