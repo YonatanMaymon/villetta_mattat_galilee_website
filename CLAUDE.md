@@ -57,6 +57,13 @@ reservation lands in the owner's (Sharon's) Smoobu calendar.
   out unreleased are collected. If Cardcom shows a saved card after all, the stay is booked; otherwise the
   owner gets a plain-Hebrew "guest started and didn't finish" email to call them, and the guest a "your booking
   was not completed" one in their language. The privacy policy says so.
+- **Review emails:** a daily cron (08:00 UTC, `REVIEW_CRON` in `worker/index.ts`, listed in `wrangler.toml`)
+  runs `sendReviewRequests` (`server/app.ts`): guests whose stay ended yesterday, on Smoobu channels 70
+  (Homepage, where the site's bookings land) and 13 (Direct booking), get one thank-you email with a button
+  to `GOOGLE_REVIEW_URL` (`src/data/content.ts`; empty means none are sent). Airbnb and Booking.com guests
+  are left out. Replies go to the owner. The Node server has no such timer, so a dev machine never emails
+  real guests. Smoobu returns guest emails only if the API key has "Guest Data (PII)" ticked;
+  `npm run check:live` reports it. The privacy policy mentions this email.
 - **Worker vs Node:** the Worker has no demo fallback, so missing secrets mean a 503 and the popup offers the
   phone. Never show invented availability on a deployed site.
 

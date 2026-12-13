@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
-import { isRangeFree, nightsBetween, todayInBookingZone, type IsoDate } from '../shared/dates'
+import { addDays, isRangeFree, nightsBetween, todayInBookingZone, type IsoDate } from '../shared/dates'
+import { GOOGLE_REVIEW_URL } from '../src/data/content'
 import {
   bookingSchema,
   cardBookingSchema,
@@ -26,13 +27,14 @@ import {
   guestConfirmedMail,
   guestUnfinishedMail,
   ownerBookingMail,
+  reviewRequestMail,
   unfinishedBookingMail,
   type BookingMailInput,
 } from './emails'
 import type { Env } from './env'
 import { createMemoryHolds, type DateHolds, type Hold } from './holds'
 import { createMailer, type Mailer } from './mail'
-import { PmsRejectedError, PmsUnavailableError, type PropertyManagement } from './pms'
+import { CHANNEL, PmsRejectedError, PmsUnavailableError, type PropertyManagement } from './pms'
 import { createRateLimiter } from './rateLimit'
 import { createSmoobuClient } from './smoobu'
 import { createTurnstileVerifier, skipTurnstile, type TurnstileVerifier } from './turnstile'
@@ -54,7 +56,15 @@ export interface AppDeps {
   cards?: CardVault
   /** Where date holds are kept. Default: this process's memory; the Worker passes its Durable Object. */
   holds?: DateHolds
+  /** Replaces GOOGLE_REVIEW_URL (tests). */
+  reviewUrl?: string
 }
+
+/**
+ * Guests asked for a review after their stay: those who booked on the website or directly with the owner.
+ * Airbnb and Booking.com ask for their own reviews, and give only relay addresses.
+ */
+const REVIEW_CHANNELS: ReadonlySet<number> = new Set([CHANNEL.website, CHANNEL.direct])
 
 type ErrorStatus = 400 | 403 | 409 | 413 | 429 | 500 | 503
 
@@ -550,5 +560,32 @@ export function createApp(env: Env, deps: AppDeps = {}) {
     }
   }
 
-  return { app, services, followUpExpiredHolds }
+  // Stays already emailed by this instance, in case the daily cron fires twice.
+  const reviewsAsked = new Set<string>()
+
+  /**
+   * Runs once a day (a Cloudflare cron trigger; the Node server has none, so a dev machine never emails real
+   * guests). Emails each website or direct guest whose stay ended yesterday, asking for a Google review.
+   */
+  async function sendReviewRequests(): Promise<void> {
+    const reviewUrl = deps.reviewUrl ?? GOOGLE_REVIEW_URL
+    if (!pms || !reviewUrl) return
+    const yesterday = addDays(today(), -1)
+    let stays
+    try {
+      stays = await pms.listDepartures({ from: yesterday, until: yesterday })
+    } catch (error) {
+      // Not retried: a missed day means no email, which is better than a late or repeated one.
+      return console.error('review requests:', error instanceof Error ? error.message : 'unknown error')
+    }
+    const guests = stays.filter((s) => REVIEW_CHANNELS.has(s.channelId) && s.email && !reviewsAsked.has(s.id))
+    // Counts only. A website stay without an email usually means the Smoobu key lacks "Guest Data (PII)".
+    console.log(`review requests: ${guests.length} of ${stays.length} stays that ended ${yesterday}`)
+    for (const guest of guests) {
+      reviewsAsked.add(guest.id)
+      await sendQuietly(sendMail, reviewRequestMail(guest, reviewUrl, env.NOTIFY_TO_EMAIL), 'review request')
+    }
+  }
+
+  return { app, services, followUpExpiredHolds, sendReviewRequests }
 }

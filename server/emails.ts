@@ -5,6 +5,7 @@ import type { BookingRequest, ContactRequest, Lang } from '../shared/reservation
 import type { CardResult } from './cardcom'
 import type { Hold } from './holds'
 import type { OutgoingMail } from './mail'
+import type { Departure } from './pms'
 
 // Owner emails are in Hebrew whatever language the guest used. The guest's own copy follows their language.
 
@@ -301,6 +302,53 @@ export function guestDatesTakenMail({ booking }: SavedCard, email: string): Outg
             'Please contact us and we will gladly help you find other dates.',
           ],
     ),
+  }
+}
+
+/**
+ * To a guest the day after their stay, in their language: thanks, and a button to write a Google review.
+ * Sent once; "Reply" reaches the owner, so a guest with a complaint tells her rather than Google.
+ */
+export function reviewRequestMail(guest: Departure, reviewUrl: string, ownerEmail?: string): OutgoingMail {
+  const he = guest.lang === 'he'
+  const firstName = oneLine(guest.name).split(' ')[0] ?? ''
+  const greeting = he ? (firstName ? `שלום ${firstName},` : 'שלום,') : firstName ? `Hi ${firstName},` : 'Hi,'
+  const paragraphs = he
+    ? [
+        'תודה שבחרתם להתארח אצלנו בוילטה מתת גליל. מקווים שנהניתם מהשקט, מהנוף ומהג׳קוזי.',
+        'אם יש לכם דקה, נשמח מאוד אם תכתבו לנו ביקורת בגוגל. זה עוזר לזוגות אחרים למצוא אותנו.',
+        'ואם משהו לא היה כמו שציפיתם, פשוט השיבו למייל הזה. נשמח לשמוע.',
+      ]
+    : [
+        'Thank you for staying with us at Villetta Mattat Galilee. We hope you enjoyed the quiet, the view ' +
+          'and the jacuzzi.',
+        'If you have a minute, we would be very grateful for a Google review. It helps other couples find us.',
+        'And if anything was not as you expected, just reply to this email. We would love to hear.',
+      ]
+  const button = he ? 'לכתיבת ביקורת בגוגל' : 'Write a Google review'
+  const signature = he ? 'שרון, וילטה מתת גליל' : 'Sharon, Villetta Mattat Galilee'
+  const once = he
+    ? 'זהו מייל חד-פעמי, ולא נשלח לכם מיילים נוספים.'
+    : 'This is a one-time email; we will not send you any more.'
+
+  const text = [greeting, '', ...paragraphs.flatMap((p) => [p, '']), `${button}: ${reviewUrl}`, '', signature, '', once]
+    .join('\n')
+  const p = (body: string) => `<p style="margin:0 0 12px">${escapeHtml(body)}</p>`
+  const html =
+    `<div dir="${he ? 'rtl' : 'ltr'}" style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111">` +
+    p(greeting) +
+    paragraphs.map(p).join('') +
+    `<p style="margin:20px 0"><a href="${escapeHtml(reviewUrl)}" style="display:inline-block;padding:10px 20px;` +
+    `background:#111;color:#fff;text-decoration:none">${escapeHtml(button)}</a></p>` +
+    p(signature) +
+    `<p style="margin-top:20px;color:#666;font-size:13px">${escapeHtml(once)}</p></div>`
+
+  return {
+    to: guest.email,
+    subject: he ? 'תודה שהתארחתם בוילטה מתת גליל' : 'Thank you for staying at Villetta Mattat Galilee',
+    text,
+    html,
+    replyTo: ownerEmail,
   }
 }
 

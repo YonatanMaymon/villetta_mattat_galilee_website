@@ -90,7 +90,7 @@ export const PRIVACY_POLICY: LegalPage = {
     title: 'Privacy Policy',
     subtitle: 'What happens to the details you leave with us',
   },
-  updated: '10 November 2026',
+  updated: '13 December 2026',
   sections: [
     {
       title: 'In short',
@@ -119,8 +119,9 @@ export const PRIVACY_POLICY: LegalPage = {
         'To record your booking, email you about its status and arrange your stay, answer messages, ' +
           'and see which pages of the site are useful. If you start a booking but do not enter a credit ' +
           'card, the details you filled in are kept for 15 minutes and then sent to us, so we can get back ' +
-          'to you about the booking, and we email you that it was not completed. We will not send you ' +
-          'marketing email without your consent.',
+          'to you about the booking, and we email you that it was not completed. If you booked on the ' +
+          'site or directly with us, the day after your stay we send you one email to thank you and ask ' +
+          'for a Google review. We will not send you marketing email without your consent.',
       ],
     },
     {
@@ -132,7 +133,8 @@ export const PRIVACY_POLICY: LegalPage = {
       items: [
         'Smoobu, our booking system: keeps the booking.',
         'Resend, an email service: sends us your booking or message, and sends you emails about your ' +
-          'booking (confirmed, not completed, or that there was a problem with it).',
+          'booking (confirmed, not completed, or that there was a problem with it), and the review ' +
+          'request after your stay.',
         'Cardcom, an Israeli card processor: checks the credit card and keeps it for the deposit, so we ' +
           'can charge it only for damage or a late cancellation. It also receives the name, phone and ' +
           'email you entered, so they are filled in on the card form.',

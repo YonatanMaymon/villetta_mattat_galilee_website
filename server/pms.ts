@@ -39,6 +39,26 @@ export interface NewReservation {
   amount: number
 }
 
+/** Smoobu's channel ids for the guests the site asks for a review: Smoobu's own list of channels. */
+export const CHANNEL = {
+  /** Entered in Smoobu by hand: phone and WhatsApp bookings. */
+  direct: 13,
+  /** "Homepage": where createReservation's bookings land, since it sends no channel. */
+  website: 70,
+} as const
+
+/** A stay that has ended, as listDepartures returns it. Cancelled stays and owner blocks are left out. */
+export interface Departure {
+  id: string
+  departure: IsoDate
+  /** Smoobu's channel id (see CHANNEL): Airbnb, Booking.com and the rest have their own ids. */
+  channelId: number
+  name: string
+  /** Empty when Smoobu has none, or when the API key lacks its "Guest Data (PII)" permission. */
+  email: string
+  lang: 'he' | 'en'
+}
+
 export interface PropertyManagement {
   /** Nights that cannot be booked, from `from` up to and including `until`. */
   getBusyNights(range: { from: IsoDate; until: IsoDate }): Promise<Set<IsoDate>>
@@ -47,4 +67,6 @@ export interface PropertyManagement {
   createReservation(reservation: NewReservation): Promise<string>
   /** Looks for a reservation we created earlier (same `ref`), so a double submit never duplicates it. */
   findByReference(ref: string, arrival: IsoDate): Promise<string | null>
+  /** Stays whose departure falls from `from` up to and including `until`, from every channel. */
+  listDepartures(range: { from: IsoDate; until: IsoDate }): Promise<Departure[]>
 }

@@ -4,8 +4,11 @@ import { PaymentUnavailableError, type CardPageRequest, type CardResult, type Ca
 import type { Env } from './env'
 import { createFakePms, type FakePms } from './fakes'
 import type { OutgoingMail } from './mail'
+import { CHANNEL, type Departure } from './pms'
 
 const TODAY = '2026-10-01'
+const YESTERDAY = '2026-09-30'
+const REVIEW_URL = 'https://g.page/r/villetta/review'
 const ARRIVAL = '2026-11-10'
 const DEPARTURE = '2026-11-13'
 
@@ -27,12 +30,14 @@ function harness(
     cards?: CardVault
     pms?: FakePms
     now?: () => number
+    reviewUrl?: string
   } = {},
 ) {
   const pms = options.pms ?? createFakePms({ blocked: options.blocked, nightlyPrice: () => 2200 })
   const sent: OutgoingMail[] = []
-  const { app, followUpExpiredHolds } = createApp(options.env ?? {}, {
+  const { app, followUpExpiredHolds, sendReviewRequests } = createApp(options.env ?? {}, {
     pms,
+    reviewUrl: options.reviewUrl ?? REVIEW_URL,
     cards: options.cards,
     now: options.now,
     today: () => TODAY,
@@ -51,7 +56,7 @@ function harness(
   const book = (overrides: Record<string, unknown> = {}, ip?: string) =>
     post('/api/booking', { ...BOOKING, ...overrides }, ip)
 
-  return { app, pms, sent, post, book, followUpExpiredHolds }
+  return { app, pms, sent, post, book, followUpExpiredHolds, sendReviewRequests }
 }
 
 describe('GET /api/availability', () => {
@@ -540,5 +545,61 @@ describe('email rendering', () => {
     const owner = sent.find((mail) => mail.to === undefined) as OutgoingMail
     expect(owner.html).not.toContain('<script>')
     expect(owner.html).toContain('&lt;script&gt;')
+  })
+})
+
+describe('review requests after a stay', () => {
+  const stay = (fields: Partial<Departure>): Departure => ({
+    id: '1',
+    departure: YESTERDAY,
+    channelId: CHANNEL.direct,
+    name: 'Dana Ben David',
+    email: 'dana@example.com',
+    lang: 'he',
+    ...fields,
+  })
+
+  it('emails website and direct guests who left yesterday, in their language, with replies to the owner', async () => {
+    const { pms, sent, sendReviewRequests } = harness({ env: { NOTIFY_TO_EMAIL: 'owner@example.com' } })
+    pms.otherStays.push(
+      stay({ id: '1', channelId: CHANNEL.direct }),
+      stay({ id: '2', channelId: CHANNEL.website, lang: 'en', name: 'John Smith', email: 'john@example.com' }),
+      stay({ id: '3', channelId: 74, email: 'relay@guest.airbnb.com' }),
+      stay({ id: '4', email: '' }),
+      stay({ id: '5', departure: TODAY }),
+    )
+    await sendReviewRequests()
+
+    expect(sent.map((m) => m.to)).toEqual(['dana@example.com', 'john@example.com'])
+    const [he, en] = sent
+    expect(he.subject).toBe('תודה שהתארחתם בוילטה מתת גליל')
+    expect(he.text).toContain('שלום Dana,')
+    expect(he.html).toContain(`href="${REVIEW_URL}"`)
+    expect(he.replyTo).toBe('owner@example.com')
+    expect(en.subject).toBe('Thank you for staying at Villetta Mattat Galilee')
+    expect(en.text).toContain('Hi John,')
+  })
+
+  it('asks each stay only once, even if the daily run fires twice', async () => {
+    const { pms, sent, sendReviewRequests } = harness()
+    pms.otherStays.push(stay({}))
+    await sendReviewRequests()
+    await sendReviewRequests()
+    expect(sent).toHaveLength(1)
+  })
+
+  it('sends nothing while there is no review link', async () => {
+    const { pms, sent, sendReviewRequests } = harness({ reviewUrl: '' })
+    pms.otherStays.push(stay({}))
+    await sendReviewRequests()
+    expect(sent).toHaveLength(0)
+  })
+
+  it('sends nothing, and does not throw, when Smoobu is down', async () => {
+    const { pms, sent, sendReviewRequests } = harness()
+    pms.otherStays.push(stay({}))
+    pms.mode.read = 'down'
+    await sendReviewRequests()
+    expect(sent).toHaveLength(0)
   })
 })

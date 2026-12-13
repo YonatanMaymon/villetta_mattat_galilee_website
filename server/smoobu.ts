@@ -2,6 +2,7 @@ import { addDays, type IsoDate } from '../shared/dates'
 import {
   PmsRejectedError,
   PmsUnavailableError,
+  type Departure,
   type NewReservation,
   type PropertyManagement,
   type Quote,
@@ -26,6 +27,18 @@ export interface SmoobuDeps {
   fetch?: typeof fetch
   now?: () => Date
   uuid?: () => string
+}
+
+/** The fields of a GET /api/reservations booking that listDepartures reads (Smoobu's own spelling). */
+interface SmoobuBooking {
+  id: number | string
+  type?: string
+  departure?: string
+  channel?: { id?: number | string }
+  'guest-name'?: string | null
+  email?: string | null
+  language?: string | null
+  'is-blocked-booking'?: boolean
 }
 
 const encoder = new TextEncoder()
@@ -233,6 +246,37 @@ export function createSmoobuClient(config: SmoobuConfig, deps: SmoobuDeps = {}):
       })) as { bookings?: { id: number | string; notice?: string | null }[] } | null
       const match = json?.bookings?.find((booking) => booking.notice?.includes(ref))
       return match ? String(match.id) : null
+    },
+
+    async listDepartures({ from, until }) {
+      const departures: Departure[] = []
+      for (let page = 1, pageCount = 1; page <= pageCount; page++) {
+        const json = (await call('GET', '/api/reservations', {
+          query: [
+            ['apartmentId', String(config.apartmentId)],
+            ['departureFrom', from],
+            ['departureTo', until],
+            ['excludeBlocked', 'true'],
+            ['pageSize', '100'],
+            ['page', String(page)],
+          ],
+        })) as { page_count?: number; bookings?: SmoobuBooking[] } | null
+        if (!json?.bookings) throw new PmsUnavailableError('Smoobu returned no bookings list')
+        pageCount = json.page_count ?? 1
+        for (const booking of json.bookings) {
+          if (booking.type === 'cancellation' || booking['is-blocked-booking']) continue
+          departures.push({
+            id: String(booking.id),
+            departure: booking.departure ?? '',
+            channelId: Number(booking.channel?.id),
+            name: booking['guest-name']?.trim() ?? '',
+            email: booking.email?.trim() ?? '',
+            // Guests booked by phone are almost all Israeli, so anything but English gets Hebrew.
+            lang: booking.language?.toLowerCase().startsWith('en') ? 'en' : 'he',
+          })
+        }
+      }
+      return departures
     },
   }
 }

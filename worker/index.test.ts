@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs'
 import type { ExecutionContext } from 'hono'
 import { describe, expect, it, vi } from 'vitest'
-import worker from './index'
+import worker, { REVIEW_CRON } from './index'
 
 /** Stands in for Cloudflare's static-asset binding. */
 const assets = (body = 'the prerendered page') => ({
@@ -34,5 +35,12 @@ describe('worker routing', () => {
   it('answers 404 when the asset binding is missing', async () => {
     const response = await worker.fetch(get('/'), {}, ctx)
     expect(response.status).toBe(404)
+  })
+})
+
+describe('cron triggers', () => {
+  it('lists the daily review cron in wrangler.toml, which the Worker tells apart by its schedule', () => {
+    const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8')
+    expect(toml).toContain(`"${REVIEW_CRON}"`)
   })
 })
