@@ -573,11 +573,11 @@ describe('review requests after a stay', () => {
     expect(sent.map((m) => m.to)).toEqual(['dana@example.com', 'john@example.com'])
     const [he, en] = sent
     expect(he.subject).toBe('תודה שהתארחתם בוילטה מתת גליל')
-    expect(he.text).toContain('שלום Dana,')
+    expect(he.text).toContain('שלום Dana\nתודה שבחרתם להתארח אצלנו')
     expect(he.html).toContain(`href="${REVIEW_URL}"`)
     expect(he.replyTo).toBe('owner@example.com')
     expect(en.subject).toBe('Thank you for staying at Villetta Mattat Galilee')
-    expect(en.text).toContain('Hi John,')
+    expect(en.text).toContain('Hi John\n')
   })
 
   it('asks each stay only once, even if the daily run fires twice', async () => {
