@@ -306,6 +306,12 @@ export function guestDatesTakenMail({ booking }: SavedCard, email: string): Outg
 }
 
 /**
+ * The black logo as the live site serves it. Emails need a full address, and the server does not know the
+ * site's address (VITE_SITE_URL is a build-time setting of the pages).
+ */
+const LOGO_URL = 'https://mattat-galilee.co.il/assets/villetta-logo.png'
+
+/**
  * To a guest the day after their stay, in their language: thanks, and a button to write a Google review.
  * Sent once; "Reply" reaches the owner.
  */
@@ -329,6 +335,8 @@ export function reviewRequestMail(guest: Departure, reviewUrl: string, ownerEmai
   const p = (lines: string[]) => `<p style="margin:0 0 12px">${lines.map(escapeHtml).join('<br>')}</p>`
   const html =
     `<div dir="${he ? 'rtl' : 'ltr'}" style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111">` +
+    `<p style="margin:0 0 24px"><img src="${LOGO_URL}" width="200" alt="${he ? 'וילטה מתת גליל' : 'Villetta Mattat Galilee'}" ` +
+    `style="display:block;width:200px;height:auto;border:0"></p>` +
     paragraphs.map(p).join('') +
     `<p style="margin:20px 0"><a href="${escapeHtml(reviewUrl)}" style="display:inline-block;padding:10px 20px;` +
     `background:#111;color:#fff;text-decoration:none">${escapeHtml(button)}</a></p></div>`
