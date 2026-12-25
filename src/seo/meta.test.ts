@@ -77,6 +77,8 @@ describe('structured data', () => {
     expect(business('he').address.addressRegion).toBe('הגליל המערבי')
     expect(business('he').address.streetAddress).toBe('הזיתים 16')
     expect(business('en').address.streetAddress).toBe('HaZeitim 16')
+    expect(business('he').address.postalCode).toBe('1388000')
+    expect(business('en').address.postalCode).toBe('1388000')
     expect(business('en').address.addressRegion).toBe('Western Galilee')
   })
 

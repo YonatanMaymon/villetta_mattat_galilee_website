@@ -12,6 +12,9 @@ export const LOCALITY: string = 'מתת'
 /** The street address, exactly as the Google Business Profile shows it. */
 export const STREET_ADDRESS: string = 'הזיתים 16'
 
+/** The village's postal code (Mattat has one code for the whole village). */
+export const POSTAL_CODE: string = '1388000'
+
 /** The region, for the same address. */
 export const REGION: string = 'הגליל המערבי'
 

@@ -81,6 +81,7 @@ function structuredData(lang: Lang) {
       streetAddress: seo.STREET_ADDRESS,
       addressLocality: seo.LOCALITY,
       addressRegion: seo.REGION,
+      postalCode: seo.POSTAL_CODE,
       addressCountry: 'IL',
     },
     priceRange: `${money(Math.min(...nights))}–${money(Math.max(...nights))}`,
