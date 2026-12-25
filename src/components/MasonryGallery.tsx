@@ -29,12 +29,7 @@ function useColumnCount() {
  * (the first column is at the start side). Click opens a lightbox.
  */
 export default function MasonryGallery({ photos }: MasonryGalleryProps) {
-  const {
-    t,
-    data: {
-      gallery: { GALLERY_ALT },
-    },
-  } = useLanguage()
+  const { t } = useLanguage()
   const columnCount = useColumnCount()
   const [open, setOpen] = useState<number | null>(null)
 
@@ -50,8 +45,8 @@ export default function MasonryGallery({ photos }: MasonryGalleryProps) {
   }, [photos, columnCount])
 
   const lightboxImages = useMemo(
-    () => photos.map((p) => ({ src: p.src, alt: GALLERY_ALT })),
-    [photos, GALLERY_ALT],
+    () => photos.map((p) => ({ src: p.src, alt: p.alt })),
+    [photos],
   )
 
   return (
@@ -69,7 +64,7 @@ export default function MasonryGallery({ photos }: MasonryGalleryProps) {
               >
                 <Picture
                   src={photo.src}
-                  alt={GALLERY_ALT}
+                  alt={photo.alt}
                   width={photo.width}
                   height={photo.height}
                   sizes="(min-width: 1024px) 33vw, (min-width: 560px) 50vw, 100vw"
