@@ -14,7 +14,7 @@ export const CONTACT_DETAILS = {
   address: {
     ...HE_DETAILS.address,
     label: 'Our Address',
-    value: 'Mattat, Western Galilee',
+    value: 'HaZeitim 16, Mattat, Western Galilee',
     linkText: 'Directions on Waze',
   },
 }

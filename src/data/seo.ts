@@ -9,6 +9,9 @@ export const SITE_NAME: string = 'וילטה מתת גליל'
 /** The village, for the address in the business data Google reads (src/seo/meta.ts). */
 export const LOCALITY: string = 'מתת'
 
+/** The street address, exactly as the Google Business Profile shows it. */
+export const STREET_ADDRESS: string = 'הזיתים 16'
+
 /** The region, for the same address. */
 export const REGION: string = 'הגליל המערבי'
 

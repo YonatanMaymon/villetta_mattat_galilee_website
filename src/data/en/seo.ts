@@ -8,6 +8,8 @@ export const SITE_NAME = 'Villetta Mattat Galilee'
 
 export const LOCALITY = 'Mattat'
 
+export const STREET_ADDRESS = 'HaZeitim 16'
+
 export const REGION = 'Western Galilee'
 
 const nights = PRICE_NIGHTS.map((night) => night.price)

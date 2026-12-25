@@ -69,12 +69,14 @@ describe('structured data', () => {
     expect(items[1]?.item).toMatch(/\/en\/price$/)
   })
 
-  it('names the region in the business address', () => {
+  it('gives the street and region in the business address', () => {
     const business = (lang: Lang) =>
       JSON.parse(scriptsOf('/', lang)[0]?.text ?? '{}')['@graph'].find(
         (node: { '@type': string }) => node['@type'] === 'LodgingBusiness',
       )
     expect(business('he').address.addressRegion).toBe('הגליל המערבי')
+    expect(business('he').address.streetAddress).toBe('הזיתים 16')
+    expect(business('en').address.streetAddress).toBe('HaZeitim 16')
     expect(business('en').address.addressRegion).toBe('Western Galilee')
   })
 

@@ -78,6 +78,7 @@ function structuredData(lang: Lang) {
     email: contact.CONTACT_DETAILS.email.value,
     address: {
       '@type': 'PostalAddress',
+      streetAddress: seo.STREET_ADDRESS,
       addressLocality: seo.LOCALITY,
       addressRegion: seo.REGION,
       addressCountry: 'IL',
