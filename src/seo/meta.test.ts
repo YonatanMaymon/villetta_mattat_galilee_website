@@ -30,6 +30,17 @@ describe.each(LANGS)('page titles and descriptions (%s)', (lang) => {
   })
 })
 
+describe('share tags', () => {
+  it('name the other language as an alternate locale', () => {
+    const alternates = (lang: Lang) =>
+      getPageHead('/', lang)
+        .tags.filter((tag) => tag.attrs.property === 'og:locale:alternate')
+        .map((tag) => tag.attrs.content)
+    expect(alternates('he')).toEqual(['en_US'])
+    expect(alternates('en')).toEqual(['he_IL'])
+  })
+})
+
 describe('pages', () => {
   it('include the footer-only pages, so they are prerendered and in the sitemap', () => {
     expect(PAGE_PATHS).toEqual(expect.arrayContaining(['/accessibility', '/privacy', '/terms']))
@@ -38,10 +49,41 @@ describe('pages', () => {
 })
 
 describe('structured data', () => {
-  it('is on the home pages only', () => {
+  it('is one script per page: the business on the home pages, breadcrumbs on the others', () => {
     for (const lang of LANGS) {
-      for (const path of PAGE_PATHS) expect(scriptsOf(path, lang), path).toHaveLength(path === '/' ? 1 : 0)
+      for (const path of PAGE_PATHS) {
+        const scripts = scriptsOf(path, lang)
+        expect(scripts, path).toHaveLength(1)
+        const data = JSON.parse(scripts[0]?.text ?? '{}')
+        if (path === '/') expect(data['@graph'], path).toBeDefined()
+        else expect(data['@type'], path).toBe('BreadcrumbList')
+      }
     }
+  })
+
+  it('gives each inner page a two-step trail from the home page, in its own language', () => {
+    const trail = JSON.parse(scriptsOf('/price', 'en')[0]?.text ?? '{}')
+    const items = trail.itemListElement as { position: number; name: string; item: string }[]
+    expect(items.map((item) => item.position)).toEqual([1, 2])
+    expect(items.map((item) => item.name)).toEqual(['Home', 'Prices'])
+    expect(items[1]?.item).toMatch(/\/en\/price$/)
+  })
+
+  it('gives the street and region in the business address', () => {
+    const business = (lang: Lang) =>
+      JSON.parse(scriptsOf('/', lang)[0]?.text ?? '{}')['@graph'].find(
+        (node: { '@type': string }) => node['@type'] === 'LodgingBusiness',
+      )
+    expect(business('he').address.addressRegion).toBe('הגליל המערבי')
+    expect(business('he').address.streetAddress).toBe('הזיתים 16')
+    expect(business('en').address.streetAddress).toBe('HaZeitim 16')
+    expect(business('he').address.postalCode).toBe('1388000')
+    expect(business('en').address.postalCode).toBe('1388000')
+    expect(business('en').address.addressRegion).toBe('Western Galilee')
+  })
+
+  it('has no structured data on the not-found page', () => {
+    expect(scriptsOf('/page-not-found', 'he')).toHaveLength(0)
   })
 
   it('gives the site name only on the Hebrew home page, the root Google reads it from', () => {

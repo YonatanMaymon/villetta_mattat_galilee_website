@@ -16,8 +16,9 @@ export const CONTACT_DETAILS = {
   },
   // The card acquirer asks for the business's name and address on the contact page (as registered for VAT).
   business: { label: 'בית העסק', value: 'שרון מימון, עוסק מורשה ("וילה מתת גליל")' },
-  // The village has no street addresses, so Waze is how guests find the way.
-  address: { label: 'כתובתנו', value: 'מתת, הגליל המערבי', href: SOCIALS.waze, linkText: 'ניווט בוויז' },
+  // The same street address as the Google Business Profile (Google matches the two). Most guests still
+  // navigate with Waze, hence the link.
+  address: { label: 'כתובתנו', value: 'הזיתים 16, מתת, הגליל המערבי', href: SOCIALS.waze, linkText: 'ניווט בוויז' },
 }
 
 export const CONTACT_FORM = {

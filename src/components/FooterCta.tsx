@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import SocialLinks from './SocialLinks'
+import { GOOGLE_REVIEW_URL } from '../data/content'
 import { useLanguage } from '../i18n/LanguageContext'
 import { largestWebp } from '../lib/images'
 
@@ -53,6 +54,17 @@ export default function FooterCta({ onBook }: FooterCtaProps) {
             {link.label}
           </Link>
         ))}
+        {/* The Business Profile's review form: Google reviews are what lift the map results. */}
+        {GOOGLE_REVIEW_URL && (
+          <a
+            href={GOOGLE_REVIEW_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="cursor-pointer underline-offset-2 hover:underline"
+          >
+            {t.reviewOnGoogle}
+          </a>
+        )}
       </div>
     </footer>
   )
