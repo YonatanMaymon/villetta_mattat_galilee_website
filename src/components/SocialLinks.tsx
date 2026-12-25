@@ -1,14 +1,15 @@
-import { FaInstagram, FaWaze, FaYoutube } from 'react-icons/fa'
+import { FaFacebook, FaInstagram, FaWaze, FaYoutube } from 'react-icons/fa'
 import { SOCIALS } from '../data/content'
 import { useLanguage } from '../i18n/LanguageContext'
 
 const socialLinks = [
   { href: SOCIALS.instagram, label: 'Instagram', Icon: FaInstagram },
+  { href: SOCIALS.facebook, label: 'Facebook', Icon: FaFacebook },
   { href: SOCIALS.youtube, label: 'Youtube', Icon: FaYoutube },
   { href: SOCIALS.waze, label: 'Waze', Icon: FaWaze },
 ]
 
-/** "Find us on" label plus the three social icons; inherits the text colour. */
+/** "Find us on" label plus the social icons; inherits the text colour. */
 export default function SocialLinks() {
   const {
     data: {

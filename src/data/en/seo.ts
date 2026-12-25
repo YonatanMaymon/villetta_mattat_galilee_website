@@ -8,6 +8,8 @@ export const SITE_NAME = 'Villetta Mattat Galilee'
 
 export const LOCALITY = 'Mattat'
 
+export const REGION = 'Western Galilee'
+
 const nights = PRICE_NIGHTS.map((night) => night.price)
 const money = (amount: number) => `₪${formatShekels(amount)}`
 const discounts = PRICE_DISCOUNTS.map((discount) => `${discount.percent}% off ${discount.label}`).join(' and ')

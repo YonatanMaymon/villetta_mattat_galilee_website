@@ -17,11 +17,14 @@ export default function FeatureStrip() {
         <Link
           key={tile.href}
           to={localize(tile.href)}
+          // One clean name for screen readers and search engines; the overlay would read as the title twice
+          // plus "read more".
+          aria-label={tile.title}
           className="group relative block aspect-square overflow-hidden bg-neutral-200"
         >
           <Picture
             src={tile.image}
-            alt={tile.title}
+            alt=""
             sizes="(min-width: 1024px) 25vw, 50vw"
             loading="lazy"
             className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"

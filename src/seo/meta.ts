@@ -76,7 +76,12 @@ function structuredData(lang: Lang) {
     image: [HOME_IMAGE, gallery.GALLERY_HERO.image, food.FOOD_HERO.image].map((src) => SITE_URL + src),
     telephone: content.PHONE_HREF.replace('tel:', ''),
     email: contact.CONTACT_DETAILS.email.value,
-    address: { '@type': 'PostalAddress', addressLocality: seo.LOCALITY, addressCountry: 'IL' },
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality: seo.LOCALITY,
+      addressRegion: seo.REGION,
+      addressCountry: 'IL',
+    },
     priceRange: `${money(Math.min(...nights))}–${money(Math.max(...nights))}`,
     sameAs: [content.SOCIALS.instagram, content.SOCIALS.facebook, content.SOCIALS.youtube],
   }
@@ -91,6 +96,29 @@ function structuredData(lang: Lang) {
   }
 
   return { '@context': 'https://schema.org', '@graph': lang === 'he' ? [website, business] : [business] }
+}
+
+/**
+ * Home > page, for every page but the home page. Google can show it as the path under the result instead
+ * of the bare address. Names are the menu (or footer) labels, so they match what the visitor sees.
+ */
+function breadcrumbs(path: string, lang: Lang) {
+  const { NAV_LINKS: nav, FOOTER_LINKS: footer } = DATA[lang].content
+  const label = (href: string) => [...nav, ...footer].find((link) => link.href === href)?.label
+  const home = label('/')
+  const page = label(path)
+  if (!home || !page) return null
+  const item = (position: number, name: string, href: string) => ({
+    '@type': 'ListItem',
+    position,
+    name,
+    item: SITE_URL + localizePath(href, lang),
+  })
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [item(1, home, '/'), item(2, page, path)],
+  }
 }
 
 /** JSON for inside a <script> tag: with no `<` in it, the text can't close the tag early. */
@@ -137,6 +165,9 @@ export function getPageHead(path: string, lang: Lang): PageHead {
     meta({ property: 'og:type', content: 'website' }),
     meta({ property: 'og:site_name', content: SITE_NAME }),
     meta({ property: 'og:locale', content: OG_LOCALES[lang] }),
+    ...LANGS.filter((other) => other !== lang).map((other) =>
+      meta({ property: 'og:locale:alternate', content: OG_LOCALES[other] }),
+    ),
     meta({ property: 'og:title', content: copy.title }),
     meta({ property: 'og:description', content: copy.description }),
     meta({ property: 'og:url', content: canonical }),
@@ -145,6 +176,9 @@ export function getPageHead(path: string, lang: Lang): PageHead {
   ]
   if (path === '/') {
     tags.push({ tag: 'script', attrs: { type: 'application/ld+json' }, text: inlineJson(structuredData(lang)) })
+  } else {
+    const trail = breadcrumbs(path, lang)
+    if (trail) tags.push({ tag: 'script', attrs: { type: 'application/ld+json' }, text: inlineJson(trail) })
   }
 
   return { title: copy.title, tags }

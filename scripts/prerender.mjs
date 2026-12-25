@@ -2,6 +2,7 @@
 // content and SEO tags already inside. Also writes sitemap.xml, robots.txt, 404.html, and the
 // Cloudflare _redirects and _headers files.
 // Runs after `vite build` and `vite build --ssr` (see the "build" script in package.json).
+import { execFileSync } from 'node:child_process'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -64,13 +65,45 @@ for (const url of urls) {
 // Any URL that matches no page renders the not-found page (with a noindex tag).
 await write('404.html', buildPage('/page-not-found'))
 
+// Each page's copy files (Hebrew and the English overlay). The sitemap's <lastmod> is the date of the last
+// commit that touched them, or the Google titles (seo.ts), so Google re-reads a page when its text
+// changed, not on every deploy. A page missing here, or a build without git history, gets no <lastmod>.
+const PAGE_SOURCES = {
+  '/': ['content'],
+  '/our-story': ['ourStory'],
+  '/villetta': ['villetta'],
+  '/culinary': ['food'],
+  '/the-area': ['area'],
+  '/gallery': ['gallery'],
+  '/written-about-us': ['press'],
+  '/price': ['price'],
+  '/contact': ['contact'],
+  '/accessibility': ['legal'],
+  '/privacy': ['legal'],
+  '/terms': ['legal'],
+}
+
+function lastModified(page) {
+  const names = PAGE_SOURCES[page]
+  if (!names) return null
+  const files = [...names, 'seo'].flatMap((name) => [`src/data/${name}.ts`, `src/data/en/${name}.ts`])
+  try {
+    const date = execFileSync('git', ['log', '-1', '--format=%cs', '--', ...files], { encoding: 'utf8' }).trim()
+    return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null
+  } catch {
+    return null
+  }
+}
+
 const sitemapEntries = PAGE_PATHS.flatMap((page) => {
+  const modified = lastModified(page)
+  const lastmod = modified ? `    <lastmod>${modified}</lastmod>\n` : ''
   const alternates = alternatesFor(page)
     .map(({ hreflang, href }) => `      <xhtml:link rel="alternate" hreflang="${hreflang}" href="${href}"/>`)
     .join('\n')
   return ['he', 'en'].map((lang) => {
     const loc = alternates && alternatesFor(page).find((a) => a.hreflang === lang).href
-    return `  <url>\n    <loc>${loc}</loc>\n${alternates}\n  </url>`
+    return `  <url>\n    <loc>${loc}</loc>\n${lastmod}${alternates}\n  </url>`
   })
 })
 

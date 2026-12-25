@@ -9,6 +9,9 @@ export const SITE_NAME: string = 'וילטה מתת גליל'
 /** The village, for the address in the business data Google reads (src/seo/meta.ts). */
 export const LOCALITY: string = 'מתת'
 
+/** The region, for the same address. */
+export const REGION: string = 'הגליל המערבי'
+
 export interface PageSeo {
   /** The link text in Google's results. Keep it under about 60 characters; Google cuts longer ones short. */
   title: string
