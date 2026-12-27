@@ -103,8 +103,9 @@ export default function BookingModal({ open, onClose }: BookingModalProps) {
   const [confirmedRef, setConfirmedRef] = useState<string | null>(null)
   // Step 4: Cardcom's card page is showing. Nothing is booked until the card is saved.
   const [card, setCard] = useState<{ id: string; url: string } | null>(null)
-  // The server holds the dates while the card page is open. A retry (or reopening the dialog) sends this
-  // back so the guest's own hold does not block them; it is deliberately kept when the dialog closes.
+  // While the card page is open the server keeps a note of it (it blocks no dates), so the owner hears of a
+  // guest who leaves without a card. A retry (or reopening the dialog) sends this back to drop the earlier
+  // note, since the guest is still here; it is deliberately kept when the dialog closes.
   const [heldRef, setHeldRef] = useState<string | undefined>(undefined)
 
   const availability = useAvailability(open)

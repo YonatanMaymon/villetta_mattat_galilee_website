@@ -165,10 +165,10 @@ describe('POST /api/booking', () => {
     expect(pms.reservations).toHaveLength(0)
   })
 
-  it('allows only three bookings per caller, without affecting another caller', async () => {
+  it('allows 50 booking attempts an hour per caller, without affecting another caller', async () => {
     const { book } = harness()
-    // Every attempt counts, successful or not: three are let through, the fourth is refused.
-    for (let i = 0; i < 3; i++) expect((await book({}, '198.51.100.7')).status).not.toBe(429)
+    // Every attempt counts, successful or not: 50 are let through, the next is refused.
+    for (let i = 0; i < 50; i++) expect((await book({}, '198.51.100.7')).status).not.toBe(429)
     expect((await book({}, '198.51.100.7')).status).toBe(429)
     expect((await book({ arrival: '2026-12-01', departure: '2026-12-03' }, '198.51.100.9')).status).toBe(200)
   })
@@ -448,40 +448,36 @@ describe('card step (Cardcom)', () => {
   })
 })
 
-describe('date holds while the card is typed', () => {
+describe('while the card is typed', () => {
   const OTHER = { name: 'Noa Levi', email: 'noa@example.com', phone: '054-7654321' }
 
-  it('shows the held nights as busy, and refuses them to the next guest', async () => {
+  it('leaves the nights open while the card is typed, to this guest and to the next', async () => {
     const { app, book } = harness({ cards: fakeCards().cards })
     await book()
     const body = await (await app.request('/api/availability')).json()
-    expect(body.busyNights).toEqual(['2026-11-10', '2026-11-11', '2026-11-12'])
-    expect((await app.request(`/api/quote?arrival=${ARRIVAL}&departure=${DEPARTURE}`)).status).toBe(409)
-
-    const second = await book({ ...OTHER, arrival: '2026-11-12', departure: '2026-11-14' }, '198.51.100.20')
-    expect(second.status).toBe(409)
-    expect(await second.json()).toEqual({ error: 'dates_unavailable' })
-  })
-
-  it('does not block the guest holding them, and lets go once the stay is in Smoobu', async () => {
-    const fake = fakeCards()
-    const { app, pms, book, post } = harness({ cards: fake.cards })
-    await book()
-    fake.save()
-    expect((await post('/api/booking/card', { lowProfileId: 'lp-1' })).status).toBe(200)
-    expect(pms.reservations).toHaveLength(1)
-    // Smoobu blocks the nights now; cancelling the reservation there must free them on the site too.
-    pms.reservations.length = 0
-    const body = await (await app.request('/api/availability')).json()
     expect(body.busyNights).toEqual([])
+    expect((await app.request(`/api/quote?arrival=${ARRIVAL}&departure=${DEPARTURE}`)).status).toBe(200)
+
+    // The same guest after closing the dialog or going back (no heldRef), and another guest.
+    expect((await book({}, '198.51.100.30')).status).toBe(200)
+    const second = await book({ ...OTHER, arrival: '2026-11-12', departure: '2026-11-14' }, '198.51.100.20')
+    expect(second.status).toBe(200)
   })
 
-  it('frees the nights after 15 minutes', async () => {
-    let now = 0
-    const { book } = harness({ cards: fakeCards().cards, now: () => now })
+  it('books only the first of two guests who typed a card for the same nights', async () => {
+    const fake = fakeCards()
+    const { pms, sent, book, post } = harness({ cards: fake.cards })
     await book()
-    now = 15 * 60_000 + 1
-    expect((await book({ ...OTHER }, '198.51.100.20')).status).toBe(200)
+    await book({ ...OTHER }, '198.51.100.20')
+    fake.save(1)
+    fake.save(2)
+    expect((await post('/api/booking/card', { lowProfileId: 'lp-1' })).status).toBe(200)
+    const late = await post('/api/booking/card', { lowProfileId: 'lp-2' })
+    expect(late.status).toBe(409)
+    expect(await late.json()).toEqual({ error: 'dates_unavailable' })
+    expect(pms.reservations).toHaveLength(1)
+    // The second guest hears the dates were taken; nothing was charged (the card is only saved).
+    expect(sent.some((mail) => mail.to === OTHER.email)).toBe(true)
   })
 
   it('tells the owner and the guest, after 15 minutes, about a booking left without a card', async () => {
@@ -528,6 +524,65 @@ describe('date holds while the card is typed', () => {
     now = 15 * 60_000 + 1
     await followUpExpiredHolds()
     expect(ownerMails(sent)).toHaveLength(1)
+  })
+
+  // A page refresh loses `heldRef`, so only the guest's own details tie the two attempts together.
+  it('does not tell a guest who refreshed the page and then booked that the booking was not completed', async () => {
+    let now = 0
+    const fake = fakeCards()
+    const { sent, book, post, followUpExpiredHolds } = harness({ cards: fake.cards, now: () => now })
+    await book()
+    await book()
+    fake.save(2)
+    await post('/api/booking/card', { lowProfileId: 'lp-2' })
+    now = 15 * 60_000 + 1
+    await followUpExpiredHolds()
+    expect(ownerMails(sent).map((mail) => mail.subject)).toEqual([expect.stringContaining('הזמנה חדשה')])
+    const guest = sent.filter((mail) => mail.to === GUEST.email)
+    expect(guest.map((mail) => mail.subject)).toEqual([expect.stringContaining('אושרה')])
+  })
+
+  it('says nothing of a second attempt when the guest books on the first card page after all', async () => {
+    let now = 0
+    const fake = fakeCards()
+    const { sent, book, post, followUpExpiredHolds } = harness({ cards: fake.cards, now: () => now })
+    await book()
+    await book()
+    fake.save(1)
+    await post('/api/payment/webhook', { LowProfileId: 'lp-1' })
+    now = 15 * 60_000 + 1
+    await followUpExpiredHolds()
+    expect(ownerMails(sent)).toHaveLength(1)
+    expect(sent.filter((mail) => mail.to === GUEST.email)).toHaveLength(1)
+  })
+
+  it('reports a guest who tried twice and left only once', async () => {
+    let now = 0
+    const { sent, book, followUpExpiredHolds } = harness({ cards: fakeCards().cards, now: () => now })
+    await book()
+    now = 5 * 60_000
+    await book({ arrival: '2026-11-17', departure: '2026-11-19' })
+    now = 15 * 60_000 + 1
+    await followUpExpiredHolds()
+    expect(sent).toHaveLength(0)
+    now = 20 * 60_000 + 1
+    await followUpExpiredHolds()
+    expect(ownerMails(sent)).toHaveLength(1)
+    expect(sent.filter((mail) => mail.to === GUEST.email)).toHaveLength(1)
+  })
+
+  it('still reports a guest who left when another one booked the same nights', async () => {
+    let now = 0
+    const fake = fakeCards()
+    const { sent, book, post, followUpExpiredHolds } = harness({ cards: fake.cards, now: () => now })
+    await book()
+    await book({ ...OTHER }, '198.51.100.20')
+    fake.save(2)
+    await post('/api/booking/card', { lowProfileId: 'lp-2' })
+    now = 15 * 60_000 + 1
+    await followUpExpiredHolds()
+    const guest = sent.filter((mail) => mail.to === GUEST.email)
+    expect(guest.map((mail) => mail.subject)).toEqual([expect.stringContaining('לא הושלמה')])
   })
 
   it('lets the same guest try again at once after a card that was not saved', async () => {

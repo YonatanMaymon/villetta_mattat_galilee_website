@@ -1,9 +1,17 @@
-import { addHold, heldNights, splitExpired, type DateHolds, type Hold, type HoldRequest } from '../server/holds'
+import {
+  addHold,
+  dropHolds,
+  splitExpired,
+  type DateHolds,
+  type GuestContact,
+  type Hold,
+  type HoldRequest,
+} from '../server/holds'
 
 /**
  * The website's date holds (server/holds.ts) in a Durable Object: one instance for the whole site, so every
- * Worker instance sees the same holds, and one request at a time, so two guests cannot both take the same
- * nights. Kept in its storage, which outlives the object being put to sleep.
+ * Worker instance sees the same holds and the every-minute follow-up collects each expired one once. Kept in
+ * its storage, which outlives the object being put to sleep. Holds block no nights.
  */
 
 // Minimal shapes of the Durable Object bindings, declared here so no extra types package is needed.
@@ -27,8 +35,7 @@ export interface HoldsNamespace {
 
 type Command =
   | { action: 'hold'; request: HoldRequest }
-  | { action: 'release'; ref: string }
-  | { action: 'nights'; exceptRef?: string }
+  | { action: 'release'; ref: string; guest?: GuestContact }
   | { action: 'takeExpired' }
 
 export class DateHoldsObject {
@@ -40,19 +47,12 @@ export class DateHoldsObject {
     const holds = (await this.state.storage.get<Hold[]>('holds')) ?? []
 
     switch (command.action) {
-      case 'hold': {
-        const next = addHold(holds, command.request, now)
-        if (next) await this.state.storage.put('holds', next)
-        return Response.json({ ok: next !== null })
-      }
-      case 'release':
-        await this.state.storage.put(
-          'holds',
-          holds.filter((h) => h.ref !== command.ref),
-        )
+      case 'hold':
+        await this.state.storage.put('holds', addHold(holds, command.request, now))
         return Response.json({ ok: true })
-      case 'nights':
-        return Response.json({ nights: [...heldNights(holds, now, command.exceptRef)] })
+      case 'release':
+        await this.state.storage.put('holds', dropHolds(holds, command.ref, command.guest))
+        return Response.json({ ok: true })
       case 'takeExpired': {
         const { expired, kept } = splitExpired(holds, now)
         if (expired.length) await this.state.storage.put('holds', kept)
@@ -74,11 +74,12 @@ export function durableHolds(namespace: HoldsNamespace): DateHolds {
   }
 
   return {
-    hold: async (request) => (await call<{ ok: boolean }>({ action: 'hold', request })).ok,
-    release: async (ref) => {
-      await call({ action: 'release', ref })
+    hold: async (request) => {
+      await call({ action: 'hold', request })
     },
-    nights: async (exceptRef) => new Set((await call<{ nights: string[] }>({ action: 'nights', exceptRef })).nights),
+    release: async (ref, guest) => {
+      await call({ action: 'release', ref, guest })
+    },
     takeExpired: async () => (await call<{ expired: Hold[] }>({ action: 'takeExpired' })).expired,
   }
 }
