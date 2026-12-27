@@ -9,7 +9,8 @@ import type { Lang } from '../shared/reservation'
  * reservation is made, and refuses overlapping nights, so the second one is told the dates were taken.
  *
  * A note that runs out without being released means the guest never finished: it is collected by
- * `takeExpired` (every minute) so the owner can be told and call them.
+ * `takeExpired` (every minute) so the owner can be told and call them. A guest has one note at a time, so
+ * one who refreshes the page and starts over is not reported as having left.
  */
 export const HOLD_MS = 15 * 60_000
 /** Expired holds nobody collected (no scheduled job running) are dropped after this long. */
@@ -31,6 +32,9 @@ export interface HoldGuest {
   amount: number
 }
 
+/** What tells one guest from another. */
+export type GuestContact = Pick<HoldGuest, 'phone' | 'email'>
+
 export interface HoldRequest extends Stay {
   /** Cardcom's card page, to ask at expiry whether a card was saved after all. */
   cardId: string
@@ -42,22 +46,43 @@ export interface Hold extends HoldRequest {
 }
 
 export interface DateHolds {
-  /** Notes the stay for 15 minutes (or renews the note for the same ref). Other guests are not affected. */
+  /** Notes the stay for 15 minutes, in place of this guest's earlier note. Other guests are not affected. */
   hold(request: HoldRequest): Promise<void>
-  /** Ends a hold that did its job (booked, refused, or replaced by a retry). It is not reported. */
-  release(ref: string): Promise<void>
+  /**
+   * Ends a hold that did its job (booked, refused, or replaced by a retry). It is not reported. With `guest`,
+   * ends that guest's other hold too: they booked, so an attempt left open in another tab is no news.
+   */
+  release(ref: string, guest?: GuestContact): Promise<void>
   /** Removes and returns the holds that ran out without being released. */
   takeExpired(): Promise<Hold[]>
 }
 
 const live = (h: Hold, now: number) => h.expires > now
 
+/** The last nine digits, so 052-1234567 and +972 52-123-4567 count as the same phone. */
+const phoneDigits = (phone: string) => phone.replace(/\D/g, '').slice(-9)
+
+/** The same email or the same phone: a guest starting over may retype one of them differently. */
+function sameGuest(a: GuestContact, b: GuestContact): boolean {
+  const email = a.email.trim().toLowerCase()
+  const phone = phoneDigits(a.phone)
+  // Too few digits is no real phone number, and must not match someone else's typo.
+  return (
+    (email !== '' && email === b.email.trim().toLowerCase()) || (phone.length >= 7 && phone === phoneDigits(b.phone))
+  )
+}
+
+/** The holds without `ref`'s, and without any of `guest`'s when given. */
+export function dropHolds(holds: Hold[], ref: string, guest?: GuestContact): Hold[] {
+  return holds.filter((h) => h.ref !== ref && !(guest && sameGuest(h.guest, guest)))
+}
+
 /**
- * The holds with `request` added (or renewed). Overlapping holds are allowed: a hold never blocks anyone.
- * Expired holds stay in the list until `takeExpired` collects them.
+ * The holds with `request` added, replacing the same guest's earlier one. Different guests' holds may
+ * overlap: a hold never blocks anyone. Expired holds stay in the list until `takeExpired` collects them.
  */
 export function addHold(holds: Hold[], request: HoldRequest, now: number): Hold[] {
-  const others = holds.filter((h) => h.ref !== request.ref && h.expires > now - KEEP_EXPIRED_MS)
+  const others = dropHolds(holds, request.ref, request.guest).filter((h) => h.expires > now - KEEP_EXPIRED_MS)
   return [...others, { ...request, expires: now + HOLD_MS }]
 }
 
@@ -76,8 +101,8 @@ export function createMemoryHolds(now: () => number = Date.now): DateHolds {
     async hold(request) {
       holds = addHold(holds, request, now())
     },
-    async release(ref) {
-      holds = holds.filter((h) => h.ref !== ref)
+    async release(ref, guest) {
+      holds = dropHolds(holds, ref, guest)
     },
     async takeExpired() {
       const { expired, kept } = splitExpired(holds, now())

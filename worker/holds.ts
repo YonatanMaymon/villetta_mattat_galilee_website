@@ -1,4 +1,12 @@
-import { addHold, splitExpired, type DateHolds, type Hold, type HoldRequest } from '../server/holds'
+import {
+  addHold,
+  dropHolds,
+  splitExpired,
+  type DateHolds,
+  type GuestContact,
+  type Hold,
+  type HoldRequest,
+} from '../server/holds'
 
 /**
  * The website's date holds (server/holds.ts) in a Durable Object: one instance for the whole site, so every
@@ -27,7 +35,7 @@ export interface HoldsNamespace {
 
 type Command =
   | { action: 'hold'; request: HoldRequest }
-  | { action: 'release'; ref: string }
+  | { action: 'release'; ref: string; guest?: GuestContact }
   | { action: 'takeExpired' }
 
 export class DateHoldsObject {
@@ -43,10 +51,7 @@ export class DateHoldsObject {
         await this.state.storage.put('holds', addHold(holds, command.request, now))
         return Response.json({ ok: true })
       case 'release':
-        await this.state.storage.put(
-          'holds',
-          holds.filter((h) => h.ref !== command.ref),
-        )
+        await this.state.storage.put('holds', dropHolds(holds, command.ref, command.guest))
         return Response.json({ ok: true })
       case 'takeExpired': {
         const { expired, kept } = splitExpired(holds, now)
@@ -72,8 +77,8 @@ export function durableHolds(namespace: HoldsNamespace): DateHolds {
     hold: async (request) => {
       await call({ action: 'hold', request })
     },
-    release: async (ref) => {
-      await call({ action: 'release', ref })
+    release: async (ref, guest) => {
+      await call({ action: 'release', ref, guest })
     },
     takeExpired: async () => (await call<{ expired: Hold[] }>({ action: 'takeExpired' })).expired,
   }

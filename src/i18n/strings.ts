@@ -90,7 +90,8 @@ const he = {
   cardDepositNote:
     'בשלב הבא תזינו כרטיס אשראי כפיקדון. הכרטיס לא יחויב עכשיו, אלא רק אם ייגרם נזק לווילה, או בביטול מאוחר לפי מדיניות הביטול.',
   cardStepNote:
-    'ההזמנה נשמרה, ותאושר ברגע שהכרטיס ייבדק. הזינו כרטיס אשראי לפיקדון: הוא נבדק ונשמר, ולא מחויב עכשיו.',
+    'נשאר רק הכרטיס: התאריכים יישמרו לכם וההזמנה תאושר ברגע שהוא ייבדק. הזינו כרטיס אשראי לפיקדון: הוא נבדק ' +
+    'ונשמר, ולא מחויב עכשיו.',
   confirmingBooking: 'מאשרים את ההזמנה…',
   cardFrameTitle: 'טופס כרטיס אשראי מאובטח של Cardcom',
   cardNotSaved: 'הכרטיס לא נשמר, ולכן ההזמנה לא אושרה. נסו שוב, או התקשרו אלינו.',
@@ -186,7 +187,7 @@ const en: Strings = {
   cardDepositNote:
     'Next you will enter a credit card as a deposit. It is not charged now, only if the villa is damaged, or for a late cancellation under the policy above.',
   cardStepNote:
-    'Your reservation is saved, and is confirmed as soon as the card is checked. Enter a credit card for the ' +
+    'Only the card is left: your dates are booked as soon as it is checked. Enter a credit card for the ' +
     'deposit: it is checked and kept, not charged now.',
   confirmingBooking: 'Confirming your reservation…',
   cardFrameTitle: 'Secure credit card form by Cardcom',

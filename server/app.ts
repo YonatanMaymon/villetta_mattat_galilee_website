@@ -32,7 +32,7 @@ import {
   type BookingMailInput,
 } from './emails'
 import type { Env } from './env'
-import { createMemoryHolds, type DateHolds, type Hold } from './holds'
+import { createMemoryHolds, type DateHolds, type GuestContact, type Hold } from './holds'
 import { createMailer, type Mailer } from './mail'
 import { CHANNEL, PmsRejectedError, PmsUnavailableError, type PropertyManagement } from './pms'
 import { createRateLimiter } from './rateLimit'
@@ -218,8 +218,8 @@ export function createApp(env: Env, deps: AppDeps = {}) {
   const holdTrouble = (error: unknown) =>
     console.error('date holds:', error instanceof Error ? error.message : 'unknown error')
 
-  async function releaseHold(ref: string): Promise<void> {
-    await holds.release(ref).catch(holdTrouble)
+  async function releaseHold(ref: string, guest?: GuestContact): Promise<void> {
+    await holds.release(ref, guest).catch(holdTrouble)
   }
 
   /** The busy nights in Smoobu. Holds are not among them: a guest on the card page blocks nobody. */
@@ -261,8 +261,8 @@ export function createApp(env: Env, deps: AppDeps = {}) {
     const { booking, holder } = result
     const alreadyBooked = async () => (await pms.findByReference(booking.ref, booking.arrival)) !== null
     const booked = async (): Promise<CardOutcome> => {
-      // Smoobu blocks the nights now, so the hold has done its job.
-      await releaseHold(booking.ref)
+      // The stay is in Smoobu, so the hold has done its job, and so has one this guest left in another tab.
+      await releaseHold(booking.ref, holder)
       return { status: 'booked', ref: booking.ref }
     }
     const datesTaken = async (): Promise<CardOutcome> => {
@@ -354,9 +354,9 @@ export function createApp(env: Env, deps: AppDeps = {}) {
   })
 
   /**
-   * With Cardcom set up, opens the card page and books nothing yet: the guest is emailed that the booking is
-   * saved, and the reservation is made once the card is saved (`bookWithCard`). Without Cardcom, creates the
-   * reservation in Smoobu right away. Nothing is charged either way.
+   * With Cardcom set up, opens the card page and books nothing yet: nobody is emailed, and the reservation is
+   * made once the card is saved (`bookWithCard`). Without Cardcom, creates the reservation in Smoobu right
+   * away. Nothing is charged either way.
    */
   app.post('/booking', limitBody, async (c) => {
     const parsed = bookingSchema.safeParse(await c.req.json().catch(() => null))
@@ -441,6 +441,8 @@ export function createApp(env: Env, deps: AppDeps = {}) {
 
     // Those nights are taken now, so the next visitor must not be served the cached calendar.
     availability.invalidate()
+    // An earlier attempt of this guest may have reached the card page before Cardcom went down.
+    await releaseHold(ref, request)
     await sendConfirmedMails({ request, ref, amount, card: cards ? 'unavailable' : undefined })
 
     return c.json<BookingResponse>(answer)

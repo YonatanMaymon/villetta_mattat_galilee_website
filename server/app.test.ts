@@ -526,6 +526,65 @@ describe('while the card is typed', () => {
     expect(ownerMails(sent)).toHaveLength(1)
   })
 
+  // A page refresh loses `heldRef`, so only the guest's own details tie the two attempts together.
+  it('does not tell a guest who refreshed the page and then booked that the booking was not completed', async () => {
+    let now = 0
+    const fake = fakeCards()
+    const { sent, book, post, followUpExpiredHolds } = harness({ cards: fake.cards, now: () => now })
+    await book()
+    await book()
+    fake.save(2)
+    await post('/api/booking/card', { lowProfileId: 'lp-2' })
+    now = 15 * 60_000 + 1
+    await followUpExpiredHolds()
+    expect(ownerMails(sent).map((mail) => mail.subject)).toEqual([expect.stringContaining('הזמנה חדשה')])
+    const guest = sent.filter((mail) => mail.to === GUEST.email)
+    expect(guest.map((mail) => mail.subject)).toEqual([expect.stringContaining('אושרה')])
+  })
+
+  it('says nothing of a second attempt when the guest books on the first card page after all', async () => {
+    let now = 0
+    const fake = fakeCards()
+    const { sent, book, post, followUpExpiredHolds } = harness({ cards: fake.cards, now: () => now })
+    await book()
+    await book()
+    fake.save(1)
+    await post('/api/payment/webhook', { LowProfileId: 'lp-1' })
+    now = 15 * 60_000 + 1
+    await followUpExpiredHolds()
+    expect(ownerMails(sent)).toHaveLength(1)
+    expect(sent.filter((mail) => mail.to === GUEST.email)).toHaveLength(1)
+  })
+
+  it('reports a guest who tried twice and left only once', async () => {
+    let now = 0
+    const { sent, book, followUpExpiredHolds } = harness({ cards: fakeCards().cards, now: () => now })
+    await book()
+    now = 5 * 60_000
+    await book({ arrival: '2026-11-17', departure: '2026-11-19' })
+    now = 15 * 60_000 + 1
+    await followUpExpiredHolds()
+    expect(sent).toHaveLength(0)
+    now = 20 * 60_000 + 1
+    await followUpExpiredHolds()
+    expect(ownerMails(sent)).toHaveLength(1)
+    expect(sent.filter((mail) => mail.to === GUEST.email)).toHaveLength(1)
+  })
+
+  it('still reports a guest who left when another one booked the same nights', async () => {
+    let now = 0
+    const fake = fakeCards()
+    const { sent, book, post, followUpExpiredHolds } = harness({ cards: fake.cards, now: () => now })
+    await book()
+    await book({ ...OTHER }, '198.51.100.20')
+    fake.save(2)
+    await post('/api/booking/card', { lowProfileId: 'lp-2' })
+    now = 15 * 60_000 + 1
+    await followUpExpiredHolds()
+    const guest = sent.filter((mail) => mail.to === GUEST.email)
+    expect(guest.map((mail) => mail.subject)).toEqual([expect.stringContaining('לא הושלמה')])
+  })
+
   it('lets the same guest try again at once after a card that was not saved', async () => {
     const { book } = harness({ cards: fakeCards().cards })
     const { ref } = await (await book()).json()
