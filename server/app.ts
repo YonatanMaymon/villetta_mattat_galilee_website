@@ -213,41 +213,26 @@ export function createApp(env: Env, deps: AppDeps = {}) {
     console.warn('TURNSTILE_SECRET is not set: bookings are accepted without the bot check.')
   }
 
-  // A hold is a courtesy (Smoobu is checked again before anything is booked), so trouble with the hold
-  // store never stops a booking: it is logged, and the stay goes ahead unheld.
+  // A hold only lets the owner hear of a guest who did not finish; it blocks no nights. Trouble with the
+  // hold store never stops a booking: it is logged, and the stay goes ahead unheld.
   const holdTrouble = (error: unknown) =>
     console.error('date holds:', error instanceof Error ? error.message : 'unknown error')
-
-  async function heldNights(exceptRef?: string): Promise<Set<IsoDate>> {
-    try {
-      return await holds.nights(exceptRef)
-    } catch (error) {
-      holdTrouble(error)
-      return new Set()
-    }
-  }
 
   async function releaseHold(ref: string): Promise<void> {
     await holds.release(ref).catch(holdTrouble)
   }
 
-  /** Smoobu's busy nights plus the website's holds, except `ownRef`'s: a guest's own hold never blocks them. */
-  async function busyNights(options: { fresh?: boolean; ownRef?: string } = {}): Promise<Set<IsoDate>> {
-    const [snapshot, held] = await Promise.all([availability.get({ fresh: options.fresh }), heldNights(options.ownRef)])
-    return new Set([...snapshot.nights, ...held])
+  /** The busy nights in Smoobu. Holds are not among them: a guest on the card page blocks nobody. */
+  async function busyNights(options: { fresh?: boolean } = {}): Promise<ReadonlySet<IsoDate>> {
+    return (await availability.get({ fresh: options.fresh })).nights
   }
 
   /**
-   * Checks the stay against Smoobu, uncached, and against other guests' holds, and returns Smoobu's price
-   * for it. The price always comes from here, never from the browser.
+   * Checks the stay against Smoobu, uncached, and returns Smoobu's price for it. The price always comes from
+   * here, never from the browser.
    */
-  async function priceStay(
-    smoobu: PropertyManagement,
-    arrival: IsoDate,
-    departure: IsoDate,
-    ownRef?: string,
-  ): Promise<StayPrice> {
-    const busy = await busyNights({ fresh: true, ownRef })
+  async function priceStay(smoobu: PropertyManagement, arrival: IsoDate, departure: IsoDate): Promise<StayPrice> {
+    const busy = await busyNights({ fresh: true })
     if (!isRangeFree(busy, arrival, departure)) return { ok: false, error: 'dates_unavailable' }
     const quote = await smoobu.quote(arrival, departure)
     if (!quote.available) {
@@ -291,7 +276,7 @@ export function createApp(env: Env, deps: AppDeps = {}) {
     }
 
     if (await alreadyBooked()) return booked()
-    const price = await priceStay(pms, booking.arrival, booking.departure, booking.ref)
+    const price = await priceStay(pms, booking.arrival, booking.departure)
     if (!price.ok) return datesTaken()
 
     const request = { ...holder, arrival: booking.arrival, departure: booking.departure, lang: booking.lang }
@@ -328,9 +313,9 @@ export function createApp(env: Env, deps: AppDeps = {}) {
 
   app.get('/availability', async (c) => {
     try {
-      const [snapshot, held] = await Promise.all([availability.get(), heldNights()])
+      const snapshot = await availability.get()
       return c.json<AvailabilityResponse>({
-        busyNights: [...new Set([...snapshot.nights, ...held])].sort(),
+        busyNights: [...snapshot.nights].sort(),
         updatedAt: snapshot.updatedAt.toISOString(),
         canBook: pms !== undefined,
         takesCard: pms !== undefined && cards !== undefined,
@@ -390,7 +375,8 @@ export function createApp(env: Env, deps: AppDeps = {}) {
     if (!check.ok) return fail(c, check.error, check.error === 'dates_unavailable' ? 409 : 400)
     if (!pms) return fail(c, 'booking_unavailable', 503)
 
-    // This dialog's earlier attempt (a card that was not saved): its hold must not block the retry.
+    // This dialog's earlier attempt (a card that was not saved, or other dates): the guest is still here, so
+    // its hold must not be reported later as a guest who left.
     if (request.heldRef) await releaseHold(request.heldRef)
 
     let amount: number
@@ -427,9 +413,10 @@ export function createApp(env: Env, deps: AppDeps = {}) {
       }
 
       if (page) {
-        // Nothing is in Smoobu while the guest types their card, so the website holds the nights meanwhile.
+        // Nothing is in Smoobu while the guest types their card. The nights stay open to everyone; the hold
+        // only lets the owner hear of it if the guest leaves without a card.
         const { name, phone, email, lang } = request
-        const held = await holds
+        await holds
           .hold({
             ref,
             arrival: request.arrival,
@@ -437,12 +424,7 @@ export function createApp(env: Env, deps: AppDeps = {}) {
             cardId: page.lowProfileId,
             guest: { name, phone, email, lang, amount },
           })
-          .catch((error) => {
-            holdTrouble(error)
-            return true
-          })
-        // Another guest took a hold on some of these nights a moment ago.
-        if (!held) return fail(c, 'dates_unavailable', 409)
+          .catch(holdTrouble)
 
         // No email yet: the guest hears once, when the stay is booked or the hold runs out without a card.
         return c.json<BookingResponse>({ ...answer, card: { id: page.lowProfileId, url: page.url } })

@@ -1,13 +1,14 @@
-import { eachNight, type IsoDate } from '../shared/dates'
+import type { IsoDate } from '../shared/dates'
 import type { Lang } from '../shared/reservation'
 
 /**
- * While a guest types their card on Cardcom's page, nothing is in Smoobu yet. A hold keeps their nights off
- * the website's calendar meanwhile, so another visitor cannot pick them. It is the website's own: Airbnb
- * and other Smoobu channels do not see it. Smoobu is checked again before the reservation is made, so a
- * lost hold can at worst make a guest lose the dates, never double-book them.
+ * A note that a guest opened Cardcom's card page, kept for 15 minutes. It blocks nothing: the nights stay
+ * free on the website's calendar, so a guest who goes back, changes dates or closes the dialog can pick
+ * them again at once. (An earlier version blocked them, which locked guests out of their own dates.) Two
+ * guests can therefore type a card for the same nights; Smoobu is checked again, uncached, before the
+ * reservation is made, and refuses overlapping nights, so the second one is told the dates were taken.
  *
- * A hold that runs out without being released means the guest never finished: it is collected by
+ * A note that runs out without being released means the guest never finished: it is collected by
  * `takeExpired` (every minute) so the owner can be told and call them.
  */
 export const HOLD_MS = 15 * 60_000
@@ -41,12 +42,10 @@ export interface Hold extends HoldRequest {
 }
 
 export interface DateHolds {
-  /** Holds the stay for 15 minutes. False when another live hold has any of its nights. */
-  hold(request: HoldRequest): Promise<boolean>
+  /** Notes the stay for 15 minutes (or renews the note for the same ref). Other guests are not affected. */
+  hold(request: HoldRequest): Promise<void>
   /** Ends a hold that did its job (booked, refused, or replaced by a retry). It is not reported. */
   release(ref: string): Promise<void>
-  /** Every held night, except those of `exceptRef`: a guest's own hold never blocks them. */
-  nights(exceptRef?: string): Promise<Set<IsoDate>>
   /** Removes and returns the holds that ran out without being released. */
   takeExpired(): Promise<Hold[]>
 }
@@ -54,22 +53,12 @@ export interface DateHolds {
 const live = (h: Hold, now: number) => h.expires > now
 
 /**
- * The holds with `request` added (or renewed), or null when another live hold overlaps it. Expired holds
- * stay in the list until `takeExpired` collects them.
+ * The holds with `request` added (or renewed). Overlapping holds are allowed: a hold never blocks anyone.
+ * Expired holds stay in the list until `takeExpired` collects them.
  */
-export function addHold(holds: Hold[], request: HoldRequest, now: number): Hold[] | null {
+export function addHold(holds: Hold[], request: HoldRequest, now: number): Hold[] {
   const others = holds.filter((h) => h.ref !== request.ref && h.expires > now - KEEP_EXPIRED_MS)
-  const overlaps = (h: Hold) => h.arrival < request.departure && request.arrival < h.departure
-  if (others.some((h) => live(h, now) && overlaps(h))) return null
   return [...others, { ...request, expires: now + HOLD_MS }]
-}
-
-export function heldNights(holds: Hold[], now: number, exceptRef?: string): Set<IsoDate> {
-  const nights = new Set<IsoDate>()
-  for (const h of holds) {
-    if (live(h, now) && h.ref !== exceptRef) eachNight(h.arrival, h.departure).forEach((n) => nights.add(n))
-  }
-  return nights
 }
 
 /** Splits the holds into those that ran out and those still running. */
@@ -85,16 +74,10 @@ export function createMemoryHolds(now: () => number = Date.now): DateHolds {
   let holds: Hold[] = []
   return {
     async hold(request) {
-      const next = addHold(holds, request, now())
-      if (!next) return false
-      holds = next
-      return true
+      holds = addHold(holds, request, now())
     },
     async release(ref) {
       holds = holds.filter((h) => h.ref !== ref)
-    },
-    async nights(exceptRef) {
-      return heldNights(holds, now(), exceptRef)
     },
     async takeExpired() {
       const { expired, kept } = splitExpired(holds, now())

@@ -448,40 +448,36 @@ describe('card step (Cardcom)', () => {
   })
 })
 
-describe('date holds while the card is typed', () => {
+describe('while the card is typed', () => {
   const OTHER = { name: 'Noa Levi', email: 'noa@example.com', phone: '054-7654321' }
 
-  it('shows the held nights as busy, and refuses them to the next guest', async () => {
+  it('leaves the nights open while the card is typed, to this guest and to the next', async () => {
     const { app, book } = harness({ cards: fakeCards().cards })
     await book()
     const body = await (await app.request('/api/availability')).json()
-    expect(body.busyNights).toEqual(['2026-11-10', '2026-11-11', '2026-11-12'])
-    expect((await app.request(`/api/quote?arrival=${ARRIVAL}&departure=${DEPARTURE}`)).status).toBe(409)
-
-    const second = await book({ ...OTHER, arrival: '2026-11-12', departure: '2026-11-14' }, '198.51.100.20')
-    expect(second.status).toBe(409)
-    expect(await second.json()).toEqual({ error: 'dates_unavailable' })
-  })
-
-  it('does not block the guest holding them, and lets go once the stay is in Smoobu', async () => {
-    const fake = fakeCards()
-    const { app, pms, book, post } = harness({ cards: fake.cards })
-    await book()
-    fake.save()
-    expect((await post('/api/booking/card', { lowProfileId: 'lp-1' })).status).toBe(200)
-    expect(pms.reservations).toHaveLength(1)
-    // Smoobu blocks the nights now; cancelling the reservation there must free them on the site too.
-    pms.reservations.length = 0
-    const body = await (await app.request('/api/availability')).json()
     expect(body.busyNights).toEqual([])
+    expect((await app.request(`/api/quote?arrival=${ARRIVAL}&departure=${DEPARTURE}`)).status).toBe(200)
+
+    // The same guest after closing the dialog or going back (no heldRef), and another guest.
+    expect((await book({}, '198.51.100.30')).status).toBe(200)
+    const second = await book({ ...OTHER, arrival: '2026-11-12', departure: '2026-11-14' }, '198.51.100.20')
+    expect(second.status).toBe(200)
   })
 
-  it('frees the nights after 15 minutes', async () => {
-    let now = 0
-    const { book } = harness({ cards: fakeCards().cards, now: () => now })
+  it('books only the first of two guests who typed a card for the same nights', async () => {
+    const fake = fakeCards()
+    const { pms, sent, book, post } = harness({ cards: fake.cards })
     await book()
-    now = 15 * 60_000 + 1
-    expect((await book({ ...OTHER }, '198.51.100.20')).status).toBe(200)
+    await book({ ...OTHER }, '198.51.100.20')
+    fake.save(1)
+    fake.save(2)
+    expect((await post('/api/booking/card', { lowProfileId: 'lp-1' })).status).toBe(200)
+    const late = await post('/api/booking/card', { lowProfileId: 'lp-2' })
+    expect(late.status).toBe(409)
+    expect(await late.json()).toEqual({ error: 'dates_unavailable' })
+    expect(pms.reservations).toHaveLength(1)
+    // The second guest hears the dates were taken; nothing was charged (the card is only saved).
+    expect(sent.some((mail) => mail.to === OTHER.email)).toBe(true)
   })
 
   it('tells the owner and the guest, after 15 minutes, about a booking left without a card', async () => {

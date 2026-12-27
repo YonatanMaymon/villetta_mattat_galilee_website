@@ -8,31 +8,23 @@ const stay = (ref: string, arrival: string, departure: string) => ({ ...STAY, re
 
 /** The same rules, run against both stores. */
 function behavesAsHolds(make: (now: () => number) => DateHolds) {
-  it('holds the nights, refuses an overlap, and lets the next arrival in on the departure day', async () => {
-    const holds = make(() => 0)
-    expect(await holds.hold(STAY)).toBe(true)
-    expect([...(await holds.nights())].sort()).toEqual(['2026-11-10', '2026-11-11', '2026-11-12'])
-    expect(await holds.hold(stay('BBB', '2026-11-12', '2026-11-14'))).toBe(false)
-    expect(await holds.hold(stay('CCC', '2026-11-13', '2026-11-15'))).toBe(true)
-  })
-
-  it('never blocks the guest holding the nights', async () => {
-    const holds = make(() => 0)
+  it('blocks nobody: overlapping holds and a renewed one are all kept', async () => {
+    let now = 0
+    const holds = make(() => now)
     await holds.hold(STAY)
-    expect((await holds.nights('AAA')).size).toBe(0)
-    // Renewing one's own hold is fine.
-    expect(await holds.hold(STAY)).toBe(true)
+    await holds.hold(stay('BBB', '2026-11-12', '2026-11-14'))
+    await holds.hold(STAY)
+    now = HOLD_MS + 1
+    expect((await holds.takeExpired()).map((h) => h.ref).sort()).toEqual(['AAA', 'BBB'])
   })
 
-  it('lets go after 15 minutes, and hands the expired hold over once for the follow-up', async () => {
+  it('hands an expired hold over once, after 15 minutes, for the follow-up', async () => {
     let now = 0
     const holds = make(() => now)
     await holds.hold(STAY)
     expect(await holds.takeExpired()).toEqual([])
 
     now = HOLD_MS + 1
-    expect((await holds.nights()).size).toBe(0)
-    expect(await holds.hold(stay('BBB', '2026-11-10', '2026-11-12'))).toBe(true)
     expect((await holds.takeExpired()).map((h) => h.ref)).toEqual(['AAA'])
     expect(await holds.takeExpired()).toEqual([])
   })
@@ -61,17 +53,16 @@ describe('Durable Object holds', () => {
     }
     const object = new DateHoldsObject({ storage })
     const namespace: HoldsNamespace = { idFromName: (name) => name, get: () => object }
-    return durableHolds(namespace)
+    return { holds: durableHolds(namespace), stored: () => (data.get('holds') as { ref: string }[]).map((h) => h.ref) }
   }
 
-  it('holds the nights and refuses an overlap', async () => {
-    const holds = make()
-    expect(await holds.hold(STAY)).toBe(true)
-    expect(await holds.hold(stay('BBB', '2026-11-12', '2026-11-14'))).toBe(false)
-    expect((await holds.nights('AAA')).size).toBe(0)
-    expect((await holds.nights()).size).toBe(3)
+  it('keeps overlapping holds, and drops a released one', async () => {
+    const { holds, stored } = make()
+    await holds.hold(STAY)
+    await holds.hold(stay('BBB', '2026-11-12', '2026-11-14'))
+    expect(stored()).toEqual(['AAA', 'BBB'])
     expect(await holds.takeExpired()).toEqual([])
     await holds.release('AAA')
-    expect((await holds.nights()).size).toBe(0)
+    expect(stored()).toEqual(['BBB'])
   })
 })

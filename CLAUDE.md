@@ -47,11 +47,12 @@ reservation lands in the owner's (Sharon's) Smoobu calendar.
   code used by both browser and server.
 - **No database.** Smoobu is the only source of truth. Availability is cached 10 minutes in memory, cleared
   after a booking; `POST /api/booking` re-checks uncached. The one other piece of state is the date holds.
-- **Date holds** (`server/holds.ts`): while a guest is on the card page, nothing is in Smoobu, so the site
-  holds their nights for 15 minutes. Held nights show as busy in `/api/availability` and `/api/quote` and
-  block other website bookings, but not the holding guest (the dialog sends `heldRef` on a retry). The hold
-  is released once the reservation is in Smoobu. Airbnb and other channels don't see holds; Smoobu is checked
-  again before booking, so the worst case is a guest losing the dates, never a double booking. Node keeps
+- **Date holds** (`server/holds.ts`): a 15-minute note that a guest opened the card page. **A hold blocks no
+  nights** (decided 2026-12-27: blocking locked guests who went back, changed dates or closed the dialog out
+  of their own dates). Two guests may type a card for the same nights; whoever's card is saved first is
+  booked, and the other gets the "dates taken" emails (see the booking flow). Protection against a double
+  booking is the uncached Smoobu check in `reserveForCard` plus Smoobu refusing overlapping nights. The hold
+  is released once the reservation is in Smoobu, or when the same dialog retries (`heldRef`). Node keeps
   holds in memory; the Worker keeps them in the `DATE_HOLDS` Durable Object (`worker/holds.ts`, one
   instance for the site). Trouble with the hold store is logged and the booking goes ahead unheld.
 - **Unfinished bookings:** a hold carries the card page id and the guest's details. Every minute
@@ -77,8 +78,8 @@ is configured: `takesCard` in `/api/availability`).
 - **No card fields on the site.** The card step is Cardcom's hosted Low Profile page in an iframe
   (`server/cardcom.ts`, API v11): `CreateTokenOnly` with a J2 check, so the card is verified and saved as a
   token, and nothing is charged or held. The owner charges the token from the Cardcom dashboard.
-- Order: confirm opens the Cardcom page and emails nobody; nothing is in Smoobu yet, so a guest who leaves
-  without a card holds nothing (after 15 minutes both the owner and the guest are emailed, see above). Once
+- Order: confirm opens the Cardcom page and emails nobody; nothing is in Smoobu yet and the nights stay open
+  to everyone, so a guest who leaves without a card holds nothing (after 15 minutes both the owner and the guest are emailed, see above). Once
   Cardcom reports the card saved, the
   server creates the Smoobu reservation and only then emails the owner (with the card's holder and expiry)
   and the guest ("confirmed"). If the dates were taken meanwhile, nothing is booked: the owner gets a plain
