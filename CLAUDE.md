@@ -103,8 +103,9 @@ is configured: `takesCard` in `/api/availability`).
   format with `formatShekels` (`shared/money.ts`).
 - The confirm step has a required "I accept the terms" checkbox linking to `/terms`, and the server refuses a
   booking without `acceptedTerms: true` (`bookingSchema`). Cardcom's acquirer requires both; keep them.
-- Abuse protection: honeypot field `website`, 3 bookings/hour per IP (in memory, per instance), Cloudflare
-  Turnstile (skipped when `TURNSTILE_SECRET` is unset). A booking blocks real dates, so keep these.
+- Abuse protection: honeypot field `website`, 50 booking attempts/hour per IP (in memory, per instance; raised
+  from 3 on 2026-12-27 at the owner's request, so guests who keep changing dates are not locked out),
+  Cloudflare Turnstile (skipped when `TURNSTILE_SECRET` is unset). A booking blocks real dates, so keep these.
 
 ## Smoobu gotchas
 

@@ -201,8 +201,9 @@ export function createApp(env: Env, deps: AppDeps = {}) {
 
   // Generous enough for a long contact message, small enough that nobody can post a file here.
   const limitBody = bodyLimit({ maxSize: 32 * 1024, onError: (c) => fail(c, 'invalid_request', 413) })
-  // A booking blocks real dates in Smoobu and nothing is charged, so the allowance is deliberately small.
-  const allowBooking = createRateLimiter({ limit: 3, windowMs: 60 * 60_000, now: deps.now })
+  // Roomy enough for a guest who keeps going back to change dates, since every attempt counts. Still a limit:
+  // while Cardcom is down, each attempt books real dates in Smoobu with nothing charged.
+  const allowBooking = createRateLimiter({ limit: 50, windowMs: 60 * 60_000, now: deps.now })
   const allowContact = createRateLimiter({ limit: 5, windowMs: 10 * 60_000, now: deps.now })
   // Each check asks Cardcom, so nobody gets to probe card page ids through this site in bulk.
   const allowCardCheck = createRateLimiter({ limit: 10, windowMs: 10 * 60_000, now: deps.now })

@@ -165,10 +165,10 @@ describe('POST /api/booking', () => {
     expect(pms.reservations).toHaveLength(0)
   })
 
-  it('allows only three bookings per caller, without affecting another caller', async () => {
+  it('allows 50 booking attempts an hour per caller, without affecting another caller', async () => {
     const { book } = harness()
-    // Every attempt counts, successful or not: three are let through, the fourth is refused.
-    for (let i = 0; i < 3; i++) expect((await book({}, '198.51.100.7')).status).not.toBe(429)
+    // Every attempt counts, successful or not: 50 are let through, the next is refused.
+    for (let i = 0; i < 50; i++) expect((await book({}, '198.51.100.7')).status).not.toBe(429)
     expect((await book({}, '198.51.100.7')).status).toBe(429)
     expect((await book({ arrival: '2026-12-01', departure: '2026-12-03' }, '198.51.100.9')).status).toBe(200)
   })
