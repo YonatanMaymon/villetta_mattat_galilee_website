@@ -73,6 +73,12 @@ export const PAGE_SEO = {
       `Phone ${PHONE_DISPLAY}, email ${CONTACT_DETAILS.email.value}, or navigate on Waze to ` +
       `"Villetta Mattat Galilee". We're happy to answer any question.`,
   },
+  '/faq': {
+    title: 'FAQ about the Villetta | Villetta Mattat Galilee',
+    description:
+      'Answers about the Villetta: single nights, what the stay includes, breakfast, winter heating, the sauna, ' +
+      'cancellation and how to get to Mount Mattat.',
+  },
   '/accessibility': {
     title: 'Accessibility Statement | Villetta Mattat Galilee',
     description:

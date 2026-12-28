@@ -36,7 +36,8 @@ reservation lands in the owner's (Sharon's) Smoobu calendar.
   with the words people search for (צימר זוגי, ג'קוזי, סאונה, גליל); the page headings are separate.
   `src/seo/meta.ts` builds the head tags, plus JSON-LD on the home pages: `LodgingBusiness`, from the
   contact, price and social data, and on `/` only `WebSite`, which gives Google the site name. Every other
-  page gets a `BreadcrumbList` (home > page, from the menu labels). The sitemap's `<lastmod>` comes from the
+  page gets a `BreadcrumbList` (home > page, from the menu labels), and `/faq` also a `FAQPage` built from
+  `FAQ_ITEMS` (`src/data/faq.ts`), the same answers the page shows. The sitemap's `<lastmod>` comes from the
   last commit touching each page's data file (`PAGE_SOURCES` in `scripts/prerender.mjs`). Never mark up
   the site's own testimonials as ratings: Google treats reviews a business publishes about itself as spam.
 - **Booking API:** `server/` (Hono, runtime-agnostic) with two entries: `server/index.ts` (Node, local) and

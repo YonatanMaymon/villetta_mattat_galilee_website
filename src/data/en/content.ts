@@ -16,6 +16,7 @@ export const NAV_LINKS: NavLink[] = [
 ]
 
 export const FOOTER_LINKS: NavLink[] = [
+  { label: 'FAQ', href: '/faq' },
   { label: 'Accessibility Statement', href: '/accessibility' },
   { label: 'Privacy Policy', href: '/privacy' },
   { label: 'Terms and Conditions', href: '/terms' },

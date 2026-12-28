@@ -21,7 +21,7 @@ interface PageCopy extends PageSeo {
 }
 
 function pageCopy(path: string, lang: Lang): PageCopy | null {
-  const { area, contact, food, gallery, legal, ourStory, press, price, seo, villetta } = DATA[lang]
+  const { area, contact, faq, food, gallery, legal, ourStory, press, price, seo, villetta } = DATA[lang]
   const pages: Record<string, PageSeo> = seo.PAGE_SEO
   if (!Object.hasOwn(pages, path)) return null
   // Title and description are the SEO copy; the picture shown when the link is shared is the page's hero.
@@ -46,6 +46,8 @@ function pageCopy(path: string, lang: Lang): PageCopy | null {
       return page(price.PRICE_HERO.image)
     case '/contact':
       return page(contact.CONTACT_HERO.image)
+    case '/faq':
+      return page(faq.FAQ_HERO.image)
     case '/accessibility':
       return page(legal.ACCESSIBILITY.hero.image)
     case '/privacy':
@@ -117,9 +119,23 @@ function breadcrumbs(path: string, lang: Lang) {
     item: SITE_URL + localizePath(href, lang),
   })
   return {
-    '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [item(1, home, '/'), item(2, page, path)],
+  }
+}
+
+/** The FAQ page's questions and answers, from the same data the page shows. */
+function faqPage(lang: Lang) {
+  return {
+    '@type': 'FAQPage',
+    mainEntity: DATA[lang].faq.FAQ_ITEMS.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.answer.map((part) => (typeof part === 'string' ? part : part.text)).join(''),
+      },
+    })),
   }
 }
 
@@ -180,7 +196,11 @@ export function getPageHead(path: string, lang: Lang): PageHead {
     tags.push({ tag: 'script', attrs: { type: 'application/ld+json' }, text: inlineJson(structuredData(lang)) })
   } else {
     const trail = breadcrumbs(path, lang)
-    if (trail) tags.push({ tag: 'script', attrs: { type: 'application/ld+json' }, text: inlineJson(trail) })
+    const graph = [...(trail ? [trail] : []), ...(path === '/faq' ? [faqPage(lang)] : [])]
+    if (graph.length > 0) {
+      const data = { '@context': 'https://schema.org', '@graph': graph }
+      tags.push({ tag: 'script', attrs: { type: 'application/ld+json' }, text: inlineJson(data) })
+    }
   }
 
   return { title: copy.title, tags }

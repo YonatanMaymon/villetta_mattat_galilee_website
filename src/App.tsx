@@ -9,6 +9,7 @@ import GalleryPage from './pages/GalleryPage'
 import PressPage from './pages/PressPage'
 import PricePage from './pages/PricePage'
 import ContactPage from './pages/ContactPage'
+import FaqPage from './pages/FaqPage'
 import LegalPage from './pages/LegalPage'
 import NotFoundPage from './pages/NotFoundPage'
 
@@ -24,6 +25,7 @@ const pageRoutes = (
     <Route path="written-about-us" element={<PressPage />} />
     <Route path="price" element={<PricePage />} />
     <Route path="contact" element={<ContactPage />} />
+    <Route path="faq" element={<FaqPage />} />
     <Route path="accessibility" element={<LegalPage page="accessibility" />} />
     <Route path="privacy" element={<LegalPage page="privacy" />} />
     <Route path="terms" element={<LegalPage page="terms" />} />

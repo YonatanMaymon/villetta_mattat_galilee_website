@@ -55,14 +55,15 @@ describe('structured data', () => {
         const scripts = scriptsOf(path, lang)
         expect(scripts, path).toHaveLength(1)
         const data = JSON.parse(scripts[0]?.text ?? '{}')
-        if (path === '/') expect(data['@graph'], path).toBeDefined()
-        else expect(data['@type'], path).toBe('BreadcrumbList')
+        const types = data['@graph'].map((node: { '@type': string }) => node['@type'])
+        if (path === '/') expect(types, path).toContain('LodgingBusiness')
+        else expect(types, path).toContain('BreadcrumbList')
       }
     }
   })
 
   it('gives each inner page a two-step trail from the home page, in its own language', () => {
-    const trail = JSON.parse(scriptsOf('/price', 'en')[0]?.text ?? '{}')
+    const trail = JSON.parse(scriptsOf('/price', 'en')[0]?.text ?? '{}')['@graph'][0]
     const items = trail.itemListElement as { position: number; name: string; item: string }[]
     expect(items.map((item) => item.position)).toEqual([1, 2])
     expect(items.map((item) => item.name)).toEqual(['Home', 'Prices'])
@@ -80,6 +81,18 @@ describe('structured data', () => {
     expect(business('he').address.postalCode).toBe('1388000')
     expect(business('en').address.postalCode).toBe('1388000')
     expect(business('en').address.addressRegion).toBe('Western Galilee')
+  })
+
+  it('puts every FAQ question and answer in the FAQ page data, links as plain text', () => {
+    for (const lang of LANGS) {
+      const graph = JSON.parse(scriptsOf('/faq', lang)[0]?.text ?? '{}')['@graph']
+      const faq = graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage')
+      expect(faq.mainEntity.length).toBe(11)
+      for (const q of faq.mainEntity) {
+        expect(q.name.length).toBeGreaterThan(5)
+        expect(q.acceptedAnswer.text.length).toBeGreaterThan(10)
+      }
+    }
   })
 
   it('has no structured data on the not-found page', () => {
