@@ -87,7 +87,7 @@ describe('structured data', () => {
     for (const lang of LANGS) {
       const graph = JSON.parse(scriptsOf('/faq', lang)[0]?.text ?? '{}')['@graph']
       const faq = graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage')
-      expect(faq.mainEntity.length).toBe(12)
+      expect(faq.mainEntity.length).toBe(11)
       for (const q of faq.mainEntity) {
         expect(q.name.length).toBeGreaterThan(5)
         expect(q.acceptedAnswer.text.length).toBeGreaterThan(10)

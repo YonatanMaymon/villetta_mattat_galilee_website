@@ -66,11 +66,6 @@ export const FAQ_ITEMS: FaqItem[] = [
     answer: ['הסאונה הפינית פועלת בתיאום מראש. ספרו לנו מתי תרצו, ונכין אותה.'],
   },
   {
-    id: 'accessibility',
-    question: 'הוילטה נגישה?',
-    answer: ['כן, הבית נגיש לכיסא גלגלים.'],
-  },
-  {
     id: 'nearby',
     question: 'מה יש לעשות באזור?',
     answer: [

@@ -59,11 +59,6 @@ export const FAQ_ITEMS: FaqItem[] = [
     answer: ["The Finnish sauna runs by prior arrangement. Tell us when you'd like it, and we'll get it ready."],
   },
   {
-    id: 'accessibility',
-    question: 'Is the Villetta accessible?',
-    answer: ['Yes, the house is wheelchair accessible.'],
-  },
-  {
     id: 'nearby',
     question: 'What is there to do nearby?',
     answer: [
