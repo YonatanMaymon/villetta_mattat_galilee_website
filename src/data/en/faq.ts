@@ -33,7 +33,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     id: 'size',
     question: 'How big is the Villetta?',
-    answer: ['150 m², and we host one couple only, so the whole place is yours.'],
+    answer: ['150 m² for one couple only, facing the Galilee view, so the whole place is yours.'],
   },
   {
     id: 'check-in',
