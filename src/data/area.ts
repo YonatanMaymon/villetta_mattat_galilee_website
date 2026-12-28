@@ -3,7 +3,7 @@ import type { CardItem, SliderImage } from './types'
 export const AREA_HERO = {
   image: '/assets/home-villetanot8.jpg',
   title: 'מה באזור',
-  subtitle: 'טיולים וסדנאות מומלצות באזור',
+  subtitle: 'טיולים וסדנאות ליד מתת, בגליל המערבי',
 }
 
 export const TRIPS = {
