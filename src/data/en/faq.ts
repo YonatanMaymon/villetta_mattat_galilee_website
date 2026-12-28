@@ -31,6 +31,11 @@ export const FAQ_ITEMS: FaqItem[] = [
     answer: ['No. The Villetta hosts one couple only, with no children, babies or pets.'],
   },
   {
+    id: 'size',
+    question: 'How big is the Villetta?',
+    answer: ['150 m², and we host one couple only, so the whole place is yours.'],
+  },
+  {
     id: 'check-in',
     question: 'What are the check-in and check-out times?',
     answer: ["Check-in from 15:00, check-out by 11:00. If earlier or later is possible, we'll let you know."],
