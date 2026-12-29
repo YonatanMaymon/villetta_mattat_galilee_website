@@ -3,7 +3,7 @@ import type { CardItem, SliderImage } from './types'
 export const FOOD_HERO = {
   image: '/assets/culinary-food-2.jpg',
   title: 'האוכל',
-  subtitle: 'אנחנו משתדלים להכין את כל האוכל מהיבול שגדל אצלינו ושמחים שיכולים להעניק אותו גם לכם',
+  subtitle: 'אנחנו משתדלים להכין את כל האוכל מהיבול שגדל אצלנו ושמחים שיכולים להעניק אותו גם לכם',
 }
 
 export const BREAKFAST = {

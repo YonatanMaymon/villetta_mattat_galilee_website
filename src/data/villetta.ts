@@ -3,7 +3,7 @@ import { AirVent, Archive, BedDouble, Blinds, Shirt, Sofa, Tv, Wine, type Lucide
 export const VILLETTA_HERO = {
   image: '/assets/hero-jacuzzi.jpg',
   title: 'על הוילטה',
-  subtitle: 'תקבלו שהות מרפאה ומלאת כל טוב.',
+  subtitle: 'צימר זוגי יחיד, בפרטיות מלאה, בתוך החורש בפסגת הר מתת.',
 }
 
 export interface Amenity {

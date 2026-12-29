@@ -31,7 +31,7 @@ export default function HeroShell({
 
       <div className={`relative z-10 px-4 text-center ${contentClassName}`}>
         <h1 className="text-4xl font-normal sm:text-5xl">{title}</h1>
-        <p className="mx-auto mt-2 max-w-[740px] text-lg sm:text-xl">{subtitle}</p>
+        {subtitle && <p className="mx-auto mt-2 max-w-[740px] text-lg sm:text-xl">{subtitle}</p>}
         {children}
       </div>
 

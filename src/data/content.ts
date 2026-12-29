@@ -23,6 +23,7 @@ export const NAV_LINKS: NavLink[] = [
   { label: 'גלריה', href: '/gallery' },
   { label: 'כתבו עלינו', href: '/written-about-us' },
   { label: 'מחירון', href: '/price' },
+  { label: 'שאלות נפוצות', href: '/faq' },
   { label: 'צור קשר', href: '/contact' },
 ]
 
@@ -34,8 +35,9 @@ export const FOOTER_LINKS: NavLink[] = [
 ]
 
 export const HERO = {
-  title: 'יוקרה מוקפדת. טבע אינסופי. רק שניכם.',
-  subtitle: 'וילטה מתת גליל: צימר יוקרתי ומבודד לזוג, מעל ובתוך החורש הגלילי עד הים',
+  title: 'צימר זוגי במשק חקלאי בגליל המערבי',
+  subtitle:
+    'בפסגת הר מתת אנחנו מגדלים, מבשלים ומארחים: ארוחת בוקר מהיבול שלנו, היין ושמן הזית שלנו, ונוף של חורש גלילי עד הים.',
 }
 
 export const STORY = {

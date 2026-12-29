@@ -78,6 +78,7 @@ const PAGE_SOURCES = {
   '/written-about-us': ['press'],
   '/price': ['price'],
   '/contact': ['contact'],
+  '/faq': ['faq'],
   '/accessibility': ['legal'],
   '/privacy': ['legal'],
   '/terms': ['legal'],
