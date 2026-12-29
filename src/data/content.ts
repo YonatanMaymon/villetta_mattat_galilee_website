@@ -23,12 +23,12 @@ export const NAV_LINKS: NavLink[] = [
   { label: 'גלריה', href: '/gallery' },
   { label: 'כתבו עלינו', href: '/written-about-us' },
   { label: 'מחירון', href: '/price' },
+  { label: 'שאלות נפוצות', href: '/faq' },
   { label: 'צור קשר', href: '/contact' },
 ]
 
 /** Linked from the footer, not the menu. Prerendered like the menu pages (PAGE_PATHS in src/seo/meta.ts). */
 export const FOOTER_LINKS: NavLink[] = [
-  { label: 'שאלות נפוצות', href: '/faq' },
   { label: 'הצהרת נגישות', href: '/accessibility' },
   { label: 'מדיניות פרטיות', href: '/privacy' },
   { label: 'תקנון', href: '/terms' },

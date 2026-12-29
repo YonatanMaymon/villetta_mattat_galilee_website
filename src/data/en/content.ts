@@ -12,11 +12,11 @@ export const NAV_LINKS: NavLink[] = [
   { label: 'Gallery', href: '/gallery' },
   { label: 'Written About Us', href: '/written-about-us' },
   { label: 'Prices', href: '/price' },
+  { label: 'FAQ', href: '/faq' },
   { label: 'Contact', href: '/contact' },
 ]
 
 export const FOOTER_LINKS: NavLink[] = [
-  { label: 'FAQ', href: '/faq' },
   { label: 'Accessibility Statement', href: '/accessibility' },
   { label: 'Privacy Policy', href: '/privacy' },
   { label: 'Terms and Conditions', href: '/terms' },

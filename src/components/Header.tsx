@@ -118,11 +118,12 @@ export default function Header({ onBook }: HeaderProps) {
         </button>
       </div>
 
-      {/* Dropdown: hangs under the header, aligned to the menu button (right in RTL). */}
+      {/* Dropdown: hangs under the header, aligned to the menu button (right in RTL). The header is fixed, so on a
+          short screen the menu scrolls by itself: its height is the screen less the open header (104px, 142px). */}
       <nav
         id={MENU_ID}
         aria-label={t.mainNav}
-        className={`absolute top-full inset-x-0 border-t border-white/10 bg-black/90 shadow-xl shadow-black/30 backdrop-blur-md transition duration-200 sm:inset-x-auto sm:start-10 sm:w-72 ${
+        className={`absolute top-full inset-x-0 max-h-[calc(100dvh-104px)] overflow-y-auto overscroll-contain border-t border-white/10 bg-black/90 shadow-xl shadow-black/30 backdrop-blur-md transition duration-200 sm:inset-x-auto sm:start-10 sm:max-h-[calc(100dvh-142px)] sm:w-72 ${
           menuOpen ? 'visible translate-y-0 opacity-100' : 'invisible -translate-y-2 opacity-0'
         }`}
       >
